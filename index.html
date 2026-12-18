@@ -550,13 +550,24 @@
       </div>
 
       <div class="p-5 flex flex-col gap-4 overflow-y-auto text-xs">
-        <!-- Step 1: URL -->
-        <div class="flex flex-col gap-2">
+        <!-- Step 1: URL + Auto Fetch -->
+        <div class="flex flex-col gap-2.5">
           <label for="yt-url-input" class="font-bold text-white">1. YouTube のリンクを貼り付け</label>
           <div class="flex gap-2">
             <input id="yt-url-input" type="url" placeholder="https://www.youtube.com/watch?v=... または youtu.be/..." class="flex-1 bg-[#121212] border border-[#363636] focus:border-[#ff0033] rounded-lg px-3 py-2 text-xs text-white outline-none">
             <button id="btn-load-yt" type="button" class="px-3.5 py-2 rounded-lg bg-[#ff0033] hover:bg-[#e0002d] text-white font-semibold shrink-0 transition">読み込む</button>
           </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button id="btn-fetch-yt-caps" type="button" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#2b2b2b] hover:bg-[#3a3a3a] border border-[#444] text-white font-semibold transition">
+              <i data-lucide="subtitles" class="w-3.5 h-3.5 text-[#ff4d6d]"></i>
+              <span>字幕を自動取得</span>
+            </button>
+            <button id="btn-fetch-and-translate" type="button" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold transition">
+              <i data-lucide="languages" class="w-3.5 h-3.5"></i>
+              <span>自動取得して翻訳</span>
+            </button>
+          </div>
+          <div id="yt-fetch-status" class="hidden p-2.5 rounded-lg text-[11px] leading-relaxed"></div>
           <p class="text-[11px] text-[#888]">通常動画・ライブアーカイブ（4時間など）・ショート動画の URL に対応しています。</p>
         </div>
 
@@ -569,8 +580,7 @@
             <span class="text-[10px] text-[#888]">任意・SRT/VTT読込も可</span>
           </div>
           <div class="p-2.5 rounded-lg bg-[#242424] border border-[#333] text-[11px] text-[#bbb] leading-relaxed">
-            GitHub Pages はサーバーがないため、YouTube の字幕データを直接自動取得できません。<br>
-            YouTube 動画の概要欄で <strong class="text-white">「…もっと見る → 文字起こしを表示」</strong> を開き、そのままコピーして下に貼り付けると自動でタイムスタンプ付き字幕に変換できます。
+            YouTube 動画の概要欄で <strong class="text-white">「…もっと見る → 文字起こしを表示」</strong> を開き、そのままコピーして下に貼り付けると、自動でタイムスタンプ付き字幕に変換できます。
           </div>
           <textarea id="yt-transcript-input" rows="5" placeholder="例:
 0:00
@@ -834,6 +844,7 @@ Today we are building a subtitle editor." class="w-full bg-[#121212] border bord
     const IDB_STORE_AUTO = 'autosave';
     const IDB_STORE_SLOTS = 'projects';
     const CUES_PER_PAGE = 40;
+    const YT_CAPTION_API_BASE = 'https://ytsub-api.lqcty96.workers.dev';
 
     const DEFAULT_CUES = [
       { id: 'cue-1', start: 0.5, end: 4.2, text: 'こんにちは！YTSub Studio へようこそ。' },
@@ -930,6 +941,9 @@ Today we are building a subtitle editor." class="w-full bg-[#121212] border bord
       btnCloseYtModal: document.getElementById('btn-close-yt-modal'),
       ytUrlInput: document.getElementById('yt-url-input'),
       btnLoadYt: document.getElementById('btn-load-yt'),
+      btnFetchYtCaps: document.getElementById('btn-fetch-yt-caps'),
+      btnFetchAndTranslate: document.getElementById('btn-fetch-and-translate'),
+      ytFetchStatus: document.getElementById('yt-fetch-status'),
       ytTranscriptInput: document.getElementById('yt-transcript-input'),
       btnParseYtTranscript: document.getElementById('btn-parse-yt-transcript'),
       btnParseAndTranslate: document.getElementById('btn-parse-and-translate'),
@@ -3150,6 +3164,86 @@ Today we are building a subtitle editor." class="w-full bg-[#121212] border bord
       if (e.target === el.ytModal) el.ytModal.classList.add('hidden');
     });
 
+    function setYtStatus(msg, kind = 'info') {
+      el.ytFetchStatus.classList.remove('hidden', 'bg-[#242424]', 'text-[#ccc]', 'bg-[#3d1519]', 'text-[#ffd6dc]', 'bg-[#152f1e]', 'text-[#d1fae5]', 'border', 'border-[#ff4d6d]/40', 'border-[#4ade80]/40');
+      if (kind === 'error') {
+        el.ytFetchStatus.classList.add('bg-[#3d1519]', 'text-[#ffd6dc]', 'border', 'border-[#ff4d6d]/40');
+      } else if (kind === 'success') {
+        el.ytFetchStatus.classList.add('bg-[#152f1e]', 'text-[#d1fae5]', 'border', 'border-[#4ade80]/40');
+      } else {
+        el.ytFetchStatus.classList.add('bg-[#242424]', 'text-[#ccc]');
+      }
+      el.ytFetchStatus.textContent = msg;
+    }
+
+    async function fetchYouTubeCaptions(openTranslateAfter = false) {
+      const id = extractYouTubeId(el.ytUrlInput.value);
+      if (!id) {
+        setYtStatus('有効な YouTube の URL を貼り付けてください。', 'error');
+        return;
+      }
+      loadYouTubeVideo(id, false);
+      el.btnFetchYtCaps.disabled = true;
+      el.btnFetchAndTranslate.disabled = true;
+      el.btnFetchYtCaps.classList.add('opacity-50');
+      el.btnFetchAndTranslate.classList.add('opacity-50');
+      setYtStatus('YouTube から字幕データを自動取得しています...', 'info');
+
+      try {
+        const res = await fetch(`${YT_CAPTION_API_BASE}/?v=${encodeURIComponent(id)}`);
+        const data = await res.json();
+        if (!res.ok || !data || !Array.isArray(data.cues) || data.cues.length === 0) {
+          throw new Error((data && data.error) ? data.error : '字幕が見つかりませんでした');
+        }
+        state.cues = data.cues.map((c, idx) => ({
+          id: c.id || `yt-${idx + 1}`,
+          start: Number(c.start) || 0,
+          end: Math.max((Number(c.start) || 0) + 0.5, Number(c.end) || 2),
+          text: String(c.text || '')
+        }));
+        state.currentPage = 1;
+        sortCues();
+
+        // Auto-match source language dropdown if supported
+        if (data.languageCode) {
+          const code = String(data.languageCode);
+          const mapped = code.startsWith('ja') ? 'ja'
+            : code.startsWith('en') ? 'en'
+            : code.startsWith('ko') ? 'ko'
+            : code.startsWith('zh-TW') || code.startsWith('zh-Hant') ? 'zh-TW'
+            : code.startsWith('zh') ? 'zh-CN'
+            : code.startsWith('es') ? 'es'
+            : code.startsWith('fr') ? 'fr'
+            : code.startsWith('de') ? 'de'
+            : '';
+          if (mapped) {
+            el.trSourceLang.value = mapped;
+            if (el.trTargetLang.value === mapped) {
+              el.trTargetLang.value = mapped === 'ja' ? 'en' : 'ja';
+            }
+          }
+        }
+
+        saveLocal();
+        renderCueList();
+        updatePlaybackUI();
+        setYtStatus(`${state.cues.length} 件の字幕を取得しました！（言語: ${data.languageCode || 'auto'}）`, 'success');
+        showToast(`${state.cues.length} 件の字幕を自動取得しました`, 'success');
+        if (openTranslateAfter) {
+          el.ytModal.classList.add('hidden');
+          el.trErrorBox.classList.add('hidden');
+          el.translateModal.classList.remove('hidden');
+        }
+      } catch (err) {
+        setYtStatus(`自動取得できませんでした：${err.message || err}（下の「文字起こしを貼り付け」もお使いいただけます）`, 'error');
+      } finally {
+        el.btnFetchYtCaps.disabled = false;
+        el.btnFetchAndTranslate.disabled = false;
+        el.btnFetchYtCaps.classList.remove('opacity-50');
+        el.btnFetchAndTranslate.classList.remove('opacity-50');
+      }
+    }
+
     el.btnLoadYt.addEventListener('click', () => {
       const id = extractYouTubeId(el.ytUrlInput.value);
       if (!id) {
@@ -3158,6 +3252,8 @@ Today we are building a subtitle editor." class="w-full bg-[#121212] border bord
       }
       loadYouTubeVideo(id, true);
     });
+    el.btnFetchYtCaps.addEventListener('click', () => fetchYouTubeCaptions(false));
+    el.btnFetchAndTranslate.addEventListener('click', () => fetchYouTubeCaptions(true));
     el.ytUrlInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') el.btnLoadYt.click();
     });
