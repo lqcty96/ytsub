@@ -1,0 +1,3225 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube風 字幕スタジオ — 長時間動画・保存対応</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@500;700&family=M+PLUS+Rounded+1c:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #0f0f0f;
+      color: #f1f1f1;
+      margin: 0;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #141414;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #3a3a3a;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #555;
+    }
+    .yt-caption-line {
+      display: inline;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+      padding: 0.14em 0.42em;
+      border-radius: 0.16em;
+      line-height: 1.48;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .yt-caption-block {
+      display: inline-block;
+      padding: 0.24em 0.56em;
+      border-radius: 0.24em;
+      line-height: 1.42;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #383838;
+      height: 4px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ff0033;
+      cursor: pointer;
+      border: 2px solid #fff;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    .timeline-cue {
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .video-stage {
+      aspect-ratio: 16 / 9;
+      background: #000;
+      position: relative;
+      overflow: hidden;
+    }
+    .drop-active {
+      outline: 2px dashed #ff0033 !important;
+      outline-offset: -6px;
+      background-color: rgba(255, 0, 51, 0.08) !important;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: fadeSlideUp 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-[#0f0f0f]/95 backdrop-blur border-b border-[#272727] px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-6 rounded-md bg-[#ff0033] flex items-center justify-center shrink-0">
+        <i data-lucide="subtitles" class="w-4 h-4 text-white"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight truncate leading-none">YTSub Studio</h1>
+          <span id="autosave-status" class="hidden md:inline-flex items-center gap-1 text-[10px] text-[#888] bg-[#1c1c1c] border border-[#2b2b2b] px-2 py-0.5 rounded-full">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#4ade80]"></span>
+            <span id="autosave-label">自動保存ON</span>
+          </span>
+        </div>
+        <p class="text-[11px] text-[#aaa] hidden sm:block leading-tight mt-0.5">YouTube風 字幕エディタ（最大4時間以上の長時間動画・保存対応）</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button id="btn-open-save-modal" type="button" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#222] hover:bg-[#303030] border border-[#333] text-xs font-medium text-[#eee] transition" title="保存データの管理・名前を付けて保存">
+        <i data-lucide="save" class="w-3.5 h-3.5 text-[#4ade80]"></i>
+        <span class="hidden sm:inline">保存・読込</span>
+      </button>
+
+      <button id="btn-github-guide" type="button" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#222] hover:bg-[#303030] border border-[#333] text-xs font-medium text-[#eee] transition" title="GitHub Pages 公開ガイド">
+        <i data-lucide="github" class="w-3.5 h-3.5"></i>
+        <span class="hidden lg:inline">GitHub公開ガイド</span>
+      </button>
+
+      <button id="btn-open-yt-modal" type="button" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#2a1719] hover:bg-[#3a1d21] border border-[#ff0033]/40 text-xs font-semibold text-[#ff9aa8] hover:text-white transition" title="YouTubeリンクを貼り付けて再生・文字起こし翻訳">
+        <i data-lucide="youtube" class="w-3.5 h-3.5 text-[#ff0033]"></i>
+        <span class="hidden sm:inline">YouTube</span>
+      </button>
+
+      <label for="video-file-input" class="cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f1f1f1] hover:bg-white text-[#0f0f0f] text-xs font-semibold transition">
+        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+        <span>動画を選択</span>
+      </label>
+      <input id="video-file-input" type="file" accept="video/*" class="hidden">
+
+      <button id="btn-open-export" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#ff0033] hover:bg-[#e0002d] text-white text-xs font-semibold transition">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">書き出し</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 w-full max-w-[1600px] mx-auto p-3 sm:p-4 lg:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- Left Column: Video Preview + Controls + Timeline -->
+    <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-3 min-w-0">
+
+      <!-- Mode / File Banner -->
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#aaa] px-1">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="source-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#222] border border-[#333] text-[#e5e5e5] font-medium shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#ff0033]"></span>
+            <span id="source-label">デモ動画モード（30秒）</span>
+          </span>
+          <span id="video-meta" class="truncate text-[#888]">1280 × 720</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-switch-demo" type="button" class="hidden text-xs text-[#aaa] hover:text-white underline underline-offset-2 transition">デモに戻す</button>
+          <button id="btn-toggle-cc" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#ff0033]/20 text-[#ff4d6d] border border-[#ff0033]/40 text-[11px] font-semibold transition" title="字幕表示ON/OFF (C)">
+            <span>CC</span>
+            <span id="cc-state-label">ON</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Video Preview Stage -->
+      <div id="video-drop-zone" class="video-stage w-full rounded-xl border border-[#2a2a2a] shadow-2xl select-none">
+        <video id="video-el" class="w-full h-full object-contain hidden" playsinline crossorigin="anonymous"></video>
+        <canvas id="demo-canvas" width="1280" height="720" class="w-full h-full block object-contain"></canvas>
+        <div id="yt-player-wrap" class="hidden w-full h-full bg-black">
+          <div id="yt-player" class="w-full h-full"></div>
+        </div>
+
+        <!-- YouTube-style subtitle live overlay -->
+        <div id="subtitle-overlay" class="pointer-events-none absolute inset-x-0 flex justify-center px-[5%] z-10" style="bottom: 10%;">
+          <div id="subtitle-text-box" class="text-center max-w-[90%]"></div>
+        </div>
+
+        <!-- Drop hint -->
+        <div id="drop-hint" class="hidden pointer-events-none absolute inset-0 z-20 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-center p-4">
+          <i data-lucide="film" class="w-10 h-10 text-[#ff0033]"></i>
+          <p class="text-sm font-semibold text-white">ここに動画ファイルをドロップ</p>
+          <p class="text-xs text-[#aaa]">4時間などの長時間 MP4 / WebM / MOV 対応（ブラウザ内で直接再生）</p>
+        </div>
+
+        <button id="stage-click-area" type="button" class="absolute inset-0 z-[5] bg-transparent cursor-pointer" aria-label="再生・一時停止"></button>
+      </div>
+
+      <!-- Transport Controls & Zoomable Timeline -->
+      <div class="bg-[#181818] border border-[#272727] rounded-xl p-3 flex flex-col gap-2.5">
+        <!-- Timeline Range Header -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#999]">
+          <div class="flex items-center gap-1.5">
+            <span>表示範囲:</span>
+            <span id="timeline-window-label" class="font-mono text-[#ccc]">00:00.0 - 00:30.0</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span>ズーム:</span>
+            <div class="inline-flex rounded-md overflow-hidden border border-[#333] bg-[#222]">
+              <button type="button" data-zoom="1" class="zoom-btn px-2 py-0.5 text-[10px] font-semibold bg-[#ff0033] text-white transition">全体</button>
+              <button type="button" data-zoom="4" class="zoom-btn px-2 py-0.5 text-[10px] text-[#bbb] hover:text-white transition">4x</button>
+              <button type="button" data-zoom="16" class="zoom-btn px-2 py-0.5 text-[10px] text-[#bbb] hover:text-white transition">16x</button>
+              <button type="button" data-zoom="60" class="zoom-btn px-2 py-0.5 text-[10px] text-[#bbb] hover:text-white transition">60x</button>
+            </div>
+            <div class="hidden sm:flex items-center gap-1 ml-1">
+              <input id="jump-time-input" type="text" placeholder="1:30:00" class="w-[68px] bg-[#141414] border border-[#333] focus:border-[#ff0033] rounded px-1.5 py-0.5 text-[10px] font-mono text-white outline-none" title="指定時刻へジャンプ (例: 1:23:45)">
+              <button id="btn-jump-time" type="button" class="px-1.5 py-0.5 rounded bg-[#2a2a2a] hover:bg-[#3a3a3a] text-[10px] text-[#ddd] transition">移動</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scrubber & Visual Cue Timeline -->
+        <div class="relative">
+          <div id="timeline-track" class="relative h-7 bg-[#262626] rounded-md overflow-hidden cursor-pointer border border-[#333]" title="クリックまたはドラッグで再生位置を移動">
+            <div id="timeline-cues-layer" class="absolute inset-0"></div>
+            <div id="timeline-progress" class="absolute inset-y-0 left-0 bg-white/10 pointer-events-none"></div>
+            <div id="timeline-playhead" class="absolute inset-y-0 w-[2px] bg-[#ff0033] pointer-events-none shadow-[0_0_6px_rgba(255,0,51,0.9)]" style="left: 0%;">
+              <div class="w-2.5 h-2.5 rounded-full bg-[#ff0033] -translate-x-[4px] -translate-y-[2px]"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Buttons Row -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1 sm:gap-1.5">
+            <button id="btn-skip-back-60" type="button" class="px-1.5 py-1 rounded-lg hover:bg-[#2a2a2a] text-[11px] font-mono text-[#bbb] hover:text-white transition" title="60秒戻る">-1m</button>
+            <button id="btn-skip-back" type="button" class="p-2 rounded-lg hover:bg-[#2a2a2a] text-[#ddd] transition" title="5秒戻る (←)">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            </button>
+            <button id="btn-play" type="button" class="w-9 h-9 rounded-full bg-white hover:bg-[#e5e5e5] text-[#0f0f0f] flex items-center justify-center transition" title="再生 / 一時停止 (Space)">
+              <i id="play-icon" data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
+            </button>
+            <button id="btn-skip-forward" type="button" class="p-2 rounded-lg hover:bg-[#2a2a2a] text-[#ddd] transition" title="5秒進む (→)">
+              <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+            </button>
+            <button id="btn-skip-forward-60" type="button" class="px-1.5 py-1 rounded-lg hover:bg-[#2a2a2a] text-[11px] font-mono text-[#bbb] hover:text-white transition" title="60秒進む">+1m</button>
+
+            <div class="font-mono text-xs sm:text-sm text-[#ddd] tabular-nums ml-1">
+              <span id="time-current">00:00.0</span>
+              <span class="text-[#666] mx-0.5">/</span>
+              <span id="time-duration" class="text-[#aaa]">00:30.0</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5">
+              <button id="btn-mute" type="button" class="p-1.5 rounded-lg hover:bg-[#2a2a2a] text-[#ccc] transition" title="ミュート">
+                <i id="mute-icon" data-lucide="volume-2" class="w-4 h-4"></i>
+              </button>
+              <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="1" class="w-16 sm:w-20" aria-label="音量">
+            </div>
+
+            <select id="speed-select" class="bg-[#242424] border border-[#333] rounded-md px-2 py-1 text-xs text-[#eee] outline-none focus:border-[#ff0033]" aria-label="再生速度">
+              <option value="0.5">0.5x</option>
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1.0x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2.0x</option>
+              <option value="3">3.0x</option>
+              <option value="4">4.0x</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Shortcut Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[#777]">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span><kbd class="px-1.5 py-0.5 rounded bg-[#222] border border-[#333] text-[#bbb]">Space</kbd> 再生/停止</span>
+          <span><kbd class="px-1.5 py-0.5 rounded bg-[#222] border border-[#333] text-[#bbb]">← / →</kbd> 5秒移動</span>
+          <span><kbd class="px-1.5 py-0.5 rounded bg-[#222] border border-[#333] text-[#bbb]">C</kbd> 字幕ON/OFF</span>
+        </div>
+        <span class="text-[#666]">IndexedDB自動保存（長時間・数千件の字幕にも対応）</span>
+      </div>
+    </section>
+
+    <!-- Right Column: Tabs (字幕編集 / デザイン設定) -->
+    <aside class="lg:col-span-5 xl:col-span-4 bg-[#181818] border border-[#272727] rounded-xl flex flex-col overflow-hidden lg:max-h-[calc(100vh-5.5rem)] lg:sticky lg:top-[4.5rem]">
+
+      <!-- Tabs Header -->
+      <div class="grid grid-cols-2 border-b border-[#272727] shrink-0">
+        <button id="tab-btn-cues" type="button" class="flex items-center justify-center gap-1.5 py-3 text-xs sm:text-sm font-semibold border-b-2 border-[#ff0033] text-white bg-[#1f1f1f] transition">
+          <i data-lucide="list-video" class="w-4 h-4"></i>
+          <span>字幕エディタ</span>
+          <span id="cue-count-badge" class="ml-0.5 px-1.5 py-0.5 rounded-full bg-[#303030] text-[10px] text-[#ccc]">0</span>
+        </button>
+        <button id="tab-btn-style" type="button" class="flex items-center justify-center gap-1.5 py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-[#999] hover:text-white transition">
+          <i data-lucide="palette" class="w-4 h-4"></i>
+          <span>字幕デザイン</span>
+        </button>
+      </div>
+
+      <!-- Tab Panel: Subtitle Editor -->
+      <div id="panel-cues" class="flex-1 flex flex-col min-h-0">
+        <!-- Toolbar -->
+        <div class="p-3 border-b border-[#272727] flex flex-col gap-2 shrink-0 bg-[#1a1a1a]">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button id="btn-add-cue" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#ff0033] hover:bg-[#e0002d] text-white text-xs font-semibold transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>現在位置に追加</span>
+              </button>
+              <button id="btn-open-translate" type="button" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold transition" title="字幕を翻訳（自動翻訳・2段表示・一括コピペ対応）">
+                <i data-lucide="languages" class="w-3.5 h-3.5"></i>
+                <span>翻訳</span>
+              </button>
+              <button id="btn-undo-translate" type="button" class="hidden flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#2b2b2b] hover:bg-[#3a3a3a] border border-[#444] text-[11px] font-medium text-[#eee] transition" title="翻訳前の状態に戻す">
+                <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                <span>戻す</span>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <label for="subtitle-import-input" class="cursor-pointer flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#262626] hover:bg-[#333] border border-[#333] text-[11px] font-medium text-[#ddd] transition" title="SRT / VTT / JSON を読み込み">
+                <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+                <span>読込</span>
+              </label>
+              <input id="subtitle-import-input" type="file" accept=".srt,.vtt,.json,.txt" class="hidden">
+
+              <button id="btn-clear-cues" type="button" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#262626] hover:bg-[#3a2020] border border-[#333] text-[11px] font-medium text-[#ccc] hover:text-[#ff6b6b] transition" title="すべての字幕をクリア">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>全削除</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Search & Auto-follow for 4-hour videos -->
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-[#666] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="cue-search-input" type="text" placeholder="字幕を検索（キーワード）" class="w-full bg-[#121212] border border-[#303030] focus:border-[#ff0033] rounded-lg pl-8 pr-2.5 py-1 text-xs text-white outline-none">
+            </div>
+            <label class="flex items-center gap-1 text-[11px] text-[#aaa] cursor-pointer shrink-0 select-none" title="再生位置に合わせてページを自動切替">
+              <input id="chk-auto-follow" type="checkbox" checked class="accent-[#ff0033] rounded">
+              <span>追従</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Cue List (Paginated for thousands of cues) -->
+        <div id="cue-list" class="flex-1 overflow-y-auto p-3 flex flex-col gap-2.5 max-h-[420px] lg:max-h-none">
+          <!-- Rendered dynamically -->
+        </div>
+
+        <!-- Pagination Footer -->
+        <div id="cue-pagination" class="px-3 py-2 border-t border-[#272727] bg-[#161616] flex items-center justify-between text-[11px] text-[#aaa] shrink-0">
+          <span id="page-info">0 件中 0–0</span>
+          <div class="flex items-center gap-1">
+            <button id="btn-page-prev" type="button" class="px-2 py-1 rounded bg-[#242424] hover:bg-[#333] border border-[#333] text-[#ddd] disabled:opacity-35 disabled:cursor-not-allowed transition">前へ</button>
+            <span id="page-label" class="font-mono px-1.5 text-[#eee]">1 / 1</span>
+            <button id="btn-page-next" type="button" class="px-2 py-1 rounded bg-[#242424] hover:bg-[#333] border border-[#333] text-[#ddd] disabled:opacity-35 disabled:cursor-not-allowed transition">次へ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab Panel: Style Customizer (YouTube CC Settings) -->
+      <div id="panel-style" class="hidden flex-1 overflow-y-auto p-4 flex flex-col gap-4 max-h-[520px] lg:max-h-none">
+
+        <!-- Presets -->
+        <div>
+          <label class="block text-xs font-semibold text-[#bbb] mb-2">スタイルプリセット</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-preset="youtube" class="preset-btn px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#222] hover:bg-[#2c2c2c] text-left transition">
+              <div class="text-xs font-semibold text-white">YouTube標準</div>
+              <div class="mt-1 inline-block px-1.5 py-0.5 rounded-sm bg-black/80 text-white text-[10px]">白文字 / 黒透かし</div>
+            </button>
+            <button type="button" data-preset="cinema" class="preset-btn px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#222] hover:bg-[#2c2c2c] text-left transition">
+              <div class="text-xs font-semibold text-white">映画・シネマ</div>
+              <div class="mt-1 inline-block px-1.5 py-0.5 rounded-sm text-[#ffe600] text-[10px] font-bold" style="text-shadow: 0 1px 2px #000, 0 0 3px #000;">黄文字 / 影付き</div>
+            </button>
+            <button type="button" data-preset="outline" class="preset-btn px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#222] hover:bg-[#2c2c2c] text-left transition">
+              <div class="text-xs font-semibold text-white">くっきり輪郭</div>
+              <div class="mt-1 inline-block px-1.5 py-0.5 text-white text-[10px] font-bold" style="text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;">背景なし / 黒フチ</div>
+            </button>
+            <button type="button" data-preset="clean" class="preset-btn px-3 py-2 rounded-lg border border-[#3a3a3a] bg-[#222] hover:bg-[#2c2c2c] text-left transition">
+              <div class="text-xs font-semibold text-white">クリーン白</div>
+              <div class="mt-1 inline-block px-1.5 py-0.5 rounded-sm bg-white/90 text-[#111] text-[10px] font-semibold">黒文字 / 白背景</div>
+            </button>
+          </div>
+        </div>
+
+        <hr class="border-[#2a2a2a]">
+
+        <!-- Font Size -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="style-font-size" class="text-xs font-semibold text-[#bbb]">文字サイズ</label>
+            <span id="style-font-size-val" class="text-xs font-mono text-[#eee]">100%</span>
+          </div>
+          <input id="style-font-size" type="range" min="50" max="200" step="5" value="100" class="w-full">
+        </div>
+
+        <!-- Font Family -->
+        <div>
+          <label for="style-font-family" class="block text-xs font-semibold text-[#bbb] mb-1.5">フォント</label>
+          <select id="style-font-family" class="w-full bg-[#242424] border border-[#333] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#ff0033]">
+            <option value="sans">ゴシック体（YouTube標準）</option>
+            <option value="rounded">丸ゴシック（やさしい雰囲気）</option>
+            <option value="serif">明朝体（シネマ・解説向け）</option>
+            <option value="mono">等幅（コード・テクニカル）</option>
+          </select>
+        </div>
+
+        <!-- Text Color & BG Color -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="style-text-color" class="block text-xs font-semibold text-[#bbb] mb-1.5">文字の色</label>
+            <div class="flex items-center gap-2 bg-[#242424] border border-[#333] rounded-lg px-2.5 py-1.5">
+              <input id="style-text-color" type="color" value="#ffffff" class="w-6 h-6 rounded border-0 bg-transparent cursor-pointer">
+              <span id="style-text-color-hex" class="text-xs font-mono text-[#ddd]">#FFFFFF</span>
+            </div>
+          </div>
+          <div>
+            <label for="style-bg-color" class="block text-xs font-semibold text-[#bbb] mb-1.5">背景の色</label>
+            <div class="flex items-center gap-2 bg-[#242424] border border-[#333] rounded-lg px-2.5 py-1.5">
+              <input id="style-bg-color" type="color" value="#080808" class="w-6 h-6 rounded border-0 bg-transparent cursor-pointer">
+              <span id="style-bg-color-hex" class="text-xs font-mono text-[#ddd]">#080808</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Background Opacity -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="style-bg-opacity" class="text-xs font-semibold text-[#bbb]">背景の不透明度</label>
+            <span id="style-bg-opacity-val" class="text-xs font-mono text-[#eee]">75%</span>
+          </div>
+          <input id="style-bg-opacity" type="range" min="0" max="100" step="5" value="75" class="w-full">
+        </div>
+
+        <!-- Text Edge Style -->
+        <div>
+          <label for="style-edge" class="block text-xs font-semibold text-[#bbb] mb-1.5">文字の輪郭・影</label>
+          <select id="style-edge" class="w-full bg-[#242424] border border-[#333] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#ff0033]">
+            <option value="none">なし（YouTube標準）</option>
+            <option value="shadow">ドロップシャドウ</option>
+            <option value="outline">くっきり黒フチ（輪郭）</option>
+            <option value="raised">浮き彫り</option>
+          </select>
+        </div>
+
+        <!-- Box Mode -->
+        <div>
+          <label class="block text-xs font-semibold text-[#bbb] mb-1.5">背景ボックスの形</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-box-mode="line" class="box-mode-btn py-2 px-3 rounded-lg text-xs font-medium border border-[#ff0033] bg-[#ff0033]/15 text-white transition">行ごと（YouTube風）</button>
+            <button type="button" data-box-mode="block" class="box-mode-btn py-2 px-3 rounded-lg text-xs font-medium border border-[#333] bg-[#242424] text-[#aaa] hover:text-white transition">四角ブロック全体</button>
+          </div>
+        </div>
+
+        <!-- Vertical Position -->
+        <div>
+          <label class="block text-xs font-semibold text-[#bbb] mb-1.5">表示位置</label>
+          <div class="grid grid-cols-3 gap-2 mb-2.5">
+            <button type="button" data-pos="top" class="pos-btn py-1.5 rounded-lg text-xs font-medium border border-[#333] bg-[#242424] text-[#aaa] hover:text-white transition">上</button>
+            <button type="button" data-pos="middle" class="pos-btn py-1.5 rounded-lg text-xs font-medium border border-[#333] bg-[#242424] text-[#aaa] hover:text-white transition">中央</button>
+            <button type="button" data-pos="bottom" class="pos-btn py-1.5 rounded-lg text-xs font-medium border border-[#ff0033] bg-[#ff0033]/15 text-white transition">下</button>
+          </div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="style-offset-y" class="text-[11px] text-[#999]">上下の余白微調整</label>
+            <span id="style-offset-y-val" class="text-[11px] font-mono text-[#ccc]">10%</span>
+          </div>
+          <input id="style-offset-y" type="range" min="2" max="40" step="1" value="10" class="w-full">
+        </div>
+
+        <!-- Bold toggle -->
+        <label class="flex items-center justify-between cursor-pointer pt-1">
+          <span class="text-xs font-semibold text-[#bbb]">太字にする</span>
+          <input id="style-bold" type="checkbox" class="sr-only peer">
+          <div class="w-9 h-5 bg-[#333] rounded-full peer peer-checked:bg-[#ff0033] relative transition">
+            <div class="w-3.5 h-3.5 bg-white rounded-full absolute top-[3px] left-[3px] transition peer-checked:translate-x-4"></div>
+          </div>
+        </label>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Save / Load Manager Modal (IndexedDB + JSON) -->
+  <div id="save-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#1b1b1b] border border-[#303030] rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-4 border-b border-[#2a2a2a] flex items-center justify-between shrink-0">
+        <h2 class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="save" class="w-4 h-4 text-[#4ade80]"></i>
+          プロジェクトの保存・読み込み
+        </h2>
+        <button id="btn-close-save-modal" type="button" class="p-1 rounded-lg hover:bg-[#2a2a2a] text-[#aaa] hover:text-white transition" aria-label="閉じる">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 flex flex-col gap-4 overflow-y-auto">
+        <!-- Save new slot -->
+        <div class="p-3.5 rounded-xl bg-[#242424] border border-[#333] flex flex-col gap-2.5">
+          <div class="text-xs font-semibold text-white">ブラウザに名前を付けて保存</div>
+          <p class="text-[11px] text-[#aaa]">数千件の字幕データも大容量の IndexedDB に保存されます。動画ファイル本体は容量節約のため含まれません（再選択でそのまま続きから編集可能）。</p>
+          <div class="flex gap-2">
+            <input id="save-project-name" type="text" placeholder="例: 配信アーカイブ_2026-12-18" class="flex-1 bg-[#141414] border border-[#363636] focus:border-[#4ade80] rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+            <button id="btn-save-slot" type="button" class="px-3 py-1.5 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-[#052e16] text-xs font-bold shrink-0 transition">保存</button>
+          </div>
+        </div>
+
+        <!-- File backup -->
+        <div class="flex gap-2">
+          <button id="btn-save-json-modal" type="button" class="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-[#262626] hover:bg-[#333] border border-[#383838] text-xs font-medium text-white transition">
+            <i data-lucide="download" class="w-3.5 h-3.5 text-[#4ade80]"></i>
+            <span>JSONファイル保存</span>
+          </button>
+          <label for="subtitle-import-input" class="flex-1 cursor-pointer flex items-center justify-center gap-1.5 py-2 rounded-lg bg-[#262626] hover:bg-[#333] border border-[#383838] text-xs font-medium text-white transition">
+            <i data-lucide="folder-open" class="w-3.5 h-3.5 text-[#60a5fa]"></i>
+            <span>ファイルから読込</span>
+          </label>
+        </div>
+
+        <!-- Saved slots list -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-[#bbb]">保存済みデータ一覧</span>
+            <span id="saved-slots-count" class="text-[10px] text-[#888]">0 件</span>
+          </div>
+          <div id="saved-slots-list" class="flex flex-col gap-2">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- YouTube Link & Transcript Modal -->
+  <div id="yt-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#1b1b1b] border border-[#303030] rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-[#2a2a2a] flex items-center justify-between shrink-0">
+        <h2 class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="youtube" class="w-4 h-4 text-[#ff0033]"></i>
+          YouTube リンクの読み込み・字幕翻訳
+        </h2>
+        <button id="btn-close-yt-modal" type="button" class="p-1 rounded-lg hover:bg-[#2a2a2a] text-[#aaa] hover:text-white transition" aria-label="閉じる">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 flex flex-col gap-4 overflow-y-auto text-xs">
+        <!-- Step 1: URL -->
+        <div class="flex flex-col gap-2">
+          <label for="yt-url-input" class="font-bold text-white">1. YouTube のリンクを貼り付け</label>
+          <div class="flex gap-2">
+            <input id="yt-url-input" type="url" placeholder="https://www.youtube.com/watch?v=... または youtu.be/..." class="flex-1 bg-[#121212] border border-[#363636] focus:border-[#ff0033] rounded-lg px-3 py-2 text-xs text-white outline-none">
+            <button id="btn-load-yt" type="button" class="px-3.5 py-2 rounded-lg bg-[#ff0033] hover:bg-[#e0002d] text-white font-semibold shrink-0 transition">読み込む</button>
+          </div>
+          <p class="text-[11px] text-[#888]">通常動画・ライブアーカイブ（4時間など）・ショート動画の URL に対応しています。</p>
+        </div>
+
+        <hr class="border-[#2a2a2a]">
+
+        <!-- Step 2: Transcript Paste (since browser cannot scrape YouTube captions without backend) -->
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <label for="yt-transcript-input" class="font-bold text-white">2. YouTube の文字起こしを貼り付けて字幕化</label>
+            <span class="text-[10px] text-[#888]">任意・SRT/VTT読込も可</span>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[#242424] border border-[#333] text-[11px] text-[#bbb] leading-relaxed">
+            GitHub Pages はサーバーがないため、YouTube の字幕データを直接自動取得できません。<br>
+            YouTube 動画の概要欄で <strong class="text-white">「…もっと見る → 文字起こしを表示」</strong> を開き、そのままコピーして下に貼り付けると自動でタイムスタンプ付き字幕に変換できます。
+          </div>
+          <textarea id="yt-transcript-input" rows="5" placeholder="例:
+0:00
+Hello everyone, welcome back.
+0:04
+Today we are building a subtitle editor." class="w-full bg-[#121212] border border-[#363636] focus:border-[#60a5fa] rounded-lg px-3 py-2 text-xs font-mono text-white outline-none resize-y leading-relaxed"></textarea>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-parse-yt-transcript" type="button" class="flex-1 py-2 px-3 rounded-lg bg-[#2b2b2b] hover:bg-[#3a3a3a] border border-[#444] text-white font-semibold transition">
+              字幕に取り込む
+            </button>
+            <button id="btn-parse-and-translate" type="button" class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold transition">
+              <i data-lucide="languages" class="w-3.5 h-3.5"></i>
+              <span>取り込んで翻訳を開く</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Translate Modal -->
+  <div id="translate-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#1b1b1b] border border-[#303030] rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-[#2a2a2a] flex items-center justify-between shrink-0">
+        <h2 class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="languages" class="w-4 h-4 text-[#60a5fa]"></i>
+          字幕の翻訳
+        </h2>
+        <button id="btn-close-translate" type="button" class="p-1 rounded-lg hover:bg-[#2a2a2a] text-[#aaa] hover:text-white transition" aria-label="閉じる">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 flex flex-col gap-4 overflow-y-auto">
+        <!-- Language & Mode -->
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <label for="tr-source-lang" class="block text-[#aaa] font-medium mb-1">元の言語</label>
+            <select id="tr-source-lang" class="w-full bg-[#242424] border border-[#363636] rounded-lg px-2.5 py-2 text-white outline-none focus:border-[#60a5fa]">
+              <option value="ja" selected>日本語</option>
+              <option value="en">英語</option>
+              <option value="ko">韓国語</option>
+              <option value="zh-CN">中国語（簡体）</option>
+              <option value="zh-TW">中国語（繁体）</option>
+              <option value="es">スペイン語</option>
+              <option value="fr">フランス語</option>
+              <option value="de">ドイツ語</option>
+            </select>
+          </div>
+          <div>
+            <label for="tr-target-lang" class="block text-[#aaa] font-medium mb-1">翻訳先の言語</label>
+            <select id="tr-target-lang" class="w-full bg-[#242424] border border-[#363636] rounded-lg px-2.5 py-2 text-white outline-none focus:border-[#60a5fa]">
+              <option value="en" selected>英語 (English)</option>
+              <option value="ja">日本語</option>
+              <option value="ko">韓国語 (한국어)</option>
+              <option value="zh-CN">中国語（簡体）</option>
+              <option value="zh-TW">中国語（繁体）</option>
+              <option value="es">スペイン語</option>
+              <option value="fr">フランス語</option>
+              <option value="de">ドイツ語</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <label for="tr-mode" class="block text-[#aaa] font-medium mb-1">表示のしかた</label>
+            <select id="tr-mode" class="w-full bg-[#242424] border border-[#363636] rounded-lg px-2.5 py-2 text-white outline-none focus:border-[#60a5fa]">
+              <option value="replace" selected>翻訳文に置き換える</option>
+              <option value="bilingual">2段表示（原文＋翻訳）</option>
+            </select>
+          </div>
+          <div>
+            <label for="tr-scope" class="block text-[#aaa] font-medium mb-1">翻訳する範囲</label>
+            <select id="tr-scope" class="w-full bg-[#242424] border border-[#363636] rounded-lg px-2.5 py-2 text-white outline-none focus:border-[#60a5fa]">
+              <option value="all" selected>すべての字幕</option>
+              <option value="page">現在のページのみ</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Auto translate box -->
+        <div class="p-3.5 rounded-xl bg-[#242424] border border-[#333] flex flex-col gap-2.5">
+          <div class="text-xs font-bold text-white">自動翻訳（ブラウザから直接実行）</div>
+          <p class="text-[11px] text-[#aaa] leading-relaxed">公開翻訳 API（MyMemory）を使って順番に翻訳します。翻訳前の字幕は一時バックアップされ、いつでも「戻す」で復元できます。</p>
+
+          <div id="tr-progress-wrap" class="hidden">
+            <div class="flex justify-between text-[11px] text-[#ccc] mb-1">
+              <span id="tr-status-text">翻訳中...</span>
+              <span id="tr-percent" class="font-mono">0%</span>
+            </div>
+            <div class="w-full h-2 bg-[#141414] rounded-full overflow-hidden">
+              <div id="tr-progress-bar" class="h-full bg-[#3b82f6] transition-all duration-150" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div id="tr-error-box" class="hidden p-2.5 rounded-lg bg-[#3d1519] border border-[#ff4d6d]/40 text-[11px] text-[#ffd6dc] leading-relaxed"></div>
+
+          <div class="flex items-center gap-2">
+            <button id="btn-run-translate" type="button" class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold transition">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>一括で自動翻訳する</span>
+            </button>
+            <button id="btn-cancel-translate" type="button" class="hidden py-2 px-3 rounded-lg bg-[#333] hover:bg-[#444] text-white text-xs font-medium transition">
+              中止
+            </button>
+          </div>
+        </div>
+
+        <!-- Copy/paste manual batch translation helper (great for 4-hour videos!) -->
+        <details class="p-3.5 rounded-xl bg-[#202020] border border-[#303030] text-xs group">
+          <summary class="cursor-pointer font-semibold text-[#ddd] select-none flex items-center justify-between">
+            <span>コピペで一括翻訳（4時間動画・回数制限回避向け）</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-[#888]"></i>
+          </summary>
+          <div class="mt-3 flex flex-col gap-2.5 text-[11px] text-[#aaa]">
+            <p class="leading-relaxed">件数が多い場合は、下のボタンで原文をコピーして Google 翻訳や DeepL に貼り付け、翻訳結果をここに戻すと高速に反映できます（各行の <code class="text-[#eee]">[[#番号]]</code> は消さないでください）。</p>
+            <button id="btn-copy-for-translate" type="button" class="py-1.5 px-3 rounded-lg bg-[#2c2c2c] hover:bg-[#3a3a3a] border border-[#3e3e3e] text-white font-medium transition">
+              1. 原文をクリップボードにコピー
+            </button>
+            <textarea id="tr-paste-input" rows="4" placeholder="2. 翻訳後のテキストをここに貼り付け" class="w-full bg-[#121212] border border-[#353535] focus:border-[#60a5fa] rounded-lg px-2.5 py-2 text-[11px] font-mono text-white outline-none resize-y"></textarea>
+            <button id="btn-apply-pasted-translate" type="button" class="py-1.5 px-3 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-[#052e16] font-bold transition">
+              3. 貼り付けた翻訳を字幕に反映
+            </button>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div id="export-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#1b1b1b] border border-[#303030] rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-[#2a2a2a] flex items-center justify-between shrink-0">
+        <h2 class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="download" class="w-4 h-4 text-[#ff0033]"></i>
+          書き出し・ダウンロード
+        </h2>
+        <button id="btn-close-export" type="button" class="p-1 rounded-lg hover:bg-[#2a2a2a] text-[#aaa] hover:text-white transition" aria-label="閉じる">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 flex flex-col gap-3 overflow-y-auto">
+        <!-- Burn-in Video Export -->
+        <div class="p-4 rounded-xl bg-[#242424] border border-[#333]">
+          <h3 class="text-sm font-bold text-white">字幕を埋め込んだ動画を書き出し</h3>
+          <p class="text-[11px] text-[#aaa] mt-0.5 leading-relaxed">動画にYouTube風の字幕を直接焼き付けて（はめ込んで）保存します。音声もそのまま残ります。</p>
+
+          <!-- Long Video Range & Quality Controls -->
+          <div class="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+            <div>
+              <label for="export-start-input" class="block text-[#999] mb-1">開始位置（例 0:00:00）</label>
+              <input id="export-start-input" type="text" value="0:00:00" class="w-full bg-[#151515] border border-[#363636] focus:border-[#ff0033] rounded px-2 py-1 font-mono text-white outline-none">
+            </div>
+            <div>
+              <label for="export-end-input" class="block text-[#999] mb-1">終了位置（空欄=最後まで）</label>
+              <input id="export-end-input" type="text" placeholder="最後まで" class="w-full bg-[#151515] border border-[#363636] focus:border-[#ff0033] rounded px-2 py-1 font-mono text-white outline-none">
+            </div>
+          </div>
+
+          <div class="mt-2.5 grid grid-cols-2 gap-2 text-[11px]">
+            <div>
+              <label for="export-resolution" class="block text-[#999] mb-1">出力サイズ</label>
+              <select id="export-resolution" class="w-full bg-[#151515] border border-[#363636] rounded px-2 py-1 text-white outline-none focus:border-[#ff0033]">
+                <option value="original">元のサイズ（標準）</option>
+                <option value="720">720p（長時間おすすめ）</option>
+                <option value="480">480p（軽量・高速）</option>
+              </select>
+            </div>
+            <div>
+              <label for="export-fps" class="block text-[#999] mb-1">フレームレート</label>
+              <select id="export-fps" class="w-full bg-[#151515] border border-[#363636] rounded px-2 py-1 text-white outline-none focus:border-[#ff0033]">
+                <option value="30" selected>30 fps（なめらか）</option>
+                <option value="24">24 fps（軽量）</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="export-progress-wrap" class="hidden mt-3 mb-2">
+            <div class="flex justify-between text-[11px] text-[#ccc] mb-1">
+              <span id="export-status-text">書き出し中...</span>
+              <span id="export-percent" class="font-mono">0%</span>
+            </div>
+            <div class="w-full h-2 bg-[#141414] rounded-full overflow-hidden">
+              <div id="export-progress-bar" class="h-full bg-[#ff0033] transition-all duration-150" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 mt-3">
+            <button id="btn-export-video" type="button" class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#ff0033] hover:bg-[#e0002d] text-white text-xs font-semibold transition">
+              <i data-lucide="clapperboard" class="w-3.5 h-3.5"></i>
+              <span>字幕付き動画を書き出す</span>
+            </button>
+            <button id="btn-cancel-export" type="button" class="hidden py-2 px-3 rounded-lg bg-[#333] hover:bg-[#444] text-white text-xs font-medium transition">
+              中止
+            </button>
+          </div>
+          <p class="text-[10px] text-[#888] mt-2 leading-relaxed">※ 4時間などの長時間書き出しは、Chrome / Edge ならディスクへ逐次保存（メモリ消費を抑制）されます。タブを前面に保ち、スリープを無効にしてください。</p>
+        </div>
+
+        <!-- Subtitle File Exports -->
+        <div class="grid grid-cols-3 gap-2">
+          <button id="btn-export-srt" type="button" class="flex flex-col items-center gap-1 p-3 rounded-xl bg-[#242424] hover:bg-[#2f2f2f] border border-[#333] text-xs font-semibold text-white transition">
+            <i data-lucide="file-text" class="w-4 h-4 text-[#ff4d6d]"></i>
+            <span>SRT形式</span>
+            <span class="text-[10px] font-normal text-[#999]">YouTube用</span>
+          </button>
+          <button id="btn-export-vtt" type="button" class="flex flex-col items-center gap-1 p-3 rounded-xl bg-[#242424] hover:bg-[#2f2f2f] border border-[#333] text-xs font-semibold text-white transition">
+            <i data-lucide="file-code" class="w-4 h-4 text-[#60a5fa]"></i>
+            <span>VTT形式</span>
+            <span class="text-[10px] font-normal text-[#999]">Web標準</span>
+          </button>
+          <button id="btn-export-json" type="button" class="flex flex-col items-center gap-1 p-3 rounded-xl bg-[#242424] hover:bg-[#2f2f2f] border border-[#333] text-xs font-semibold text-white transition">
+            <i data-lucide="save" class="w-4 h-4 text-[#4ade80]"></i>
+            <span>プロジェクト</span>
+            <span class="text-[10px] font-normal text-[#999]">JSON保存</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GitHub Pages Guide Modal -->
+  <div id="github-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#1b1b1b] border border-[#303030] rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#2a2a2a] flex items-center justify-between">
+        <h2 class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="github" class="w-4 h-4"></i>
+          GitHub Pages で公開する手順
+        </h2>
+        <button id="btn-close-github" type="button" class="p-1 rounded-lg hover:bg-[#2a2a2a] text-[#aaa] hover:text-white transition" aria-label="閉じる">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 flex flex-col gap-3 text-xs text-[#ddd] leading-relaxed">
+        <p class="text-[#aaa]">このサイトは<strong class="text-white">1つの HTML ファイル（index.html）だけ</strong>で動作します。サーバーやデータベースは不要なので、そのまま GitHub Pages で無料公開できます。</p>
+        <ol class="flex flex-col gap-2.5 list-decimal list-inside">
+          <li>GitHub で新しいリポジトリ（例: <code class="px-1.5 py-0.5 rounded bg-[#2a2a2a] text-white">subtitle-studio</code>）を <strong class="text-white">Public</strong> で作成します。</li>
+          <li>このファイルのファイル名を <code class="px-1.5 py-0.5 rounded bg-[#2a2a2a] text-white">index.html</code> にしてリポジトリにアップロードします。</li>
+          <li>リポジトリの <strong class="text-white">Settings → Pages</strong> を開き、Branch を <code class="px-1.5 py-0.5 rounded bg-[#2a2a2a] text-white">main</code> / <code class="px-1.5 py-0.5 rounded bg-[#2a2a2a] text-white">/ (root)</code> に設定して <strong class="text-white">Save</strong> を押します。</li>
+        </ol>
+        <div class="p-3 rounded-lg bg-[#242424] border border-[#333] text-[11px] text-[#bbb]">
+          数分待つと <code class="text-[#60a5fa]">https://ユーザー名.github.io/リポジトリ名/</code> で公開されます。動画の処理・保存はすべて閲覧者のブラウザ内で行われるため、4時間の動画でも通信量を気にせず利用できます。
+        </div>
+        <button id="btn-ok-github" type="button" class="mt-1 w-full py-2 rounded-lg bg-[#f1f1f1] hover:bg-white text-[#0f0f0f] text-xs font-semibold transition">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] pointer-events-none flex flex-col gap-2 items-center"></div>
+
+  <script>
+    // ============================
+    // Constants & Defaults
+    // ============================
+    const STORAGE_KEY = 'ytsub_studio_state_v1';
+    const IDB_NAME = 'YTSubStudioDB';
+    const IDB_VERSION = 1;
+    const IDB_STORE_AUTO = 'autosave';
+    const IDB_STORE_SLOTS = 'projects';
+    const CUES_PER_PAGE = 40;
+
+    const DEFAULT_CUES = [
+      { id: 'cue-1', start: 0.5, end: 4.2, text: 'こんにちは！YTSub Studio へようこそ。' },
+      { id: 'cue-2', start: 4.6, end: 9.0, text: 'このサイトでは、動画に YouTube 風の字幕を\nかんたんに埋め込むことができます。' },
+      { id: 'cue-3', start: 9.4, end: 14.2, text: '右上の「保存・読込」で作業内容をブラウザ保存でき、\n自動保存にも対応しています。' },
+      { id: 'cue-4', start: 14.6, end: 19.5, text: '4時間クラスの長時間動画でも、ページ分割・検索・\nタイムラインズームで軽快に編集できます。' },
+      { id: 'cue-5', start: 20.0, end: 24.8, text: '「書き出し」から区間指定で字幕入り動画や\nYouTube用の SRT / VTT を保存できます。' },
+      { id: 'cue-6', start: 25.3, end: 29.2, text: '単一の index.html ファイルなので\nGitHub Pages への公開もそのまま可能です！' }
+    ];
+
+    const DEFAULT_STYLE = {
+      fontSize: 100,
+      fontFamily: 'sans',
+      textColor: '#ffffff',
+      bgColor: '#080808',
+      bgOpacity: 75,
+      edge: 'none',
+      boxMode: 'line',
+      position: 'bottom',
+      offsetY: 10,
+      bold: false
+    };
+
+    const PRESETS = {
+      youtube: {
+        fontSize: 100, fontFamily: 'sans', textColor: '#ffffff', bgColor: '#080808',
+        bgOpacity: 75, edge: 'none', boxMode: 'line', position: 'bottom', offsetY: 10, bold: false
+      },
+      cinema: {
+        fontSize: 105, fontFamily: 'serif', textColor: '#ffe600', bgColor: '#000000',
+        bgOpacity: 0, edge: 'shadow', boxMode: 'line', position: 'bottom', offsetY: 9, bold: true
+      },
+      outline: {
+        fontSize: 115, fontFamily: 'sans', textColor: '#ffffff', bgColor: '#000000',
+        bgOpacity: 0, edge: 'outline', boxMode: 'line', position: 'bottom', offsetY: 10, bold: true
+      },
+      clean: {
+        fontSize: 100, fontFamily: 'rounded', textColor: '#111111', bgColor: '#ffffff',
+        bgOpacity: 92, edge: 'none', boxMode: 'block', position: 'bottom', offsetY: 10, bold: true
+      }
+    };
+
+    const FONT_MAP = {
+      sans: "'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif",
+      rounded: "'M PLUS Rounded 1c', 'Noto Sans JP', sans-serif",
+      serif: "'Noto Serif JP', Georgia, serif",
+      mono: "ui-monospace, 'SFMono-Regular', Menlo, monospace"
+    };
+
+    let state = {
+      cues: structuredClone(DEFAULT_CUES),
+      style: { ...DEFAULT_STYLE },
+      ccEnabled: true,
+      mode: 'demo', // 'demo' | 'video' | 'youtube'
+      youtubeId: null,
+      videoName: 'sample-demo',
+      demoDuration: 30,
+      demoTime: 1.8,
+      isPlaying: false,
+      playbackRate: 1,
+      activeCueId: null,
+      isExporting: false,
+      exportCancelRequested: false,
+      // Long-video state
+      timelineZoom: 1,
+      searchQuery: '',
+      currentPage: 1,
+      autoFollow: true,
+      preTranslateBackup: null,
+      isTranslating: false,
+      translateCancelRequested: false
+    };
+
+    let dbInstance = null;
+    let saveDebounceTimer = null;
+    let demoRafId = null;
+    let lastFrameTs = null;
+    let videoObjectUrl = null;
+    let isDraggingTimeline = false;
+    let ytPlayer = null;
+    let ytApiPromise = null;
+    let ytPollTimer = null;
+    let ytReady = false;
+
+    // ============================
+    // DOM References
+    // ============================
+    const el = {
+      videoEl: document.getElementById('video-el'),
+      demoCanvas: document.getElementById('demo-canvas'),
+      ytPlayerWrap: document.getElementById('yt-player-wrap'),
+      ytModal: document.getElementById('yt-modal'),
+      btnOpenYtModal: document.getElementById('btn-open-yt-modal'),
+      btnCloseYtModal: document.getElementById('btn-close-yt-modal'),
+      ytUrlInput: document.getElementById('yt-url-input'),
+      btnLoadYt: document.getElementById('btn-load-yt'),
+      ytTranscriptInput: document.getElementById('yt-transcript-input'),
+      btnParseYtTranscript: document.getElementById('btn-parse-yt-transcript'),
+      btnParseAndTranslate: document.getElementById('btn-parse-and-translate'),
+      dropZone: document.getElementById('video-drop-zone'),
+      dropHint: document.getElementById('drop-hint'),
+      stageClickArea: document.getElementById('stage-click-area'),
+      subtitleOverlay: document.getElementById('subtitle-overlay'),
+      subtitleTextBox: document.getElementById('subtitle-text-box'),
+      sourceLabel: document.getElementById('source-label'),
+      videoMeta: document.getElementById('video-meta'),
+      btnSwitchDemo: document.getElementById('btn-switch-demo'),
+      btnToggleCc: document.getElementById('btn-toggle-cc'),
+      ccStateLabel: document.getElementById('cc-state-label'),
+      autosaveLabel: document.getElementById('autosave-label'),
+
+      timelineWindowLabel: document.getElementById('timeline-window-label'),
+      timelineTrack: document.getElementById('timeline-track'),
+      timelineCuesLayer: document.getElementById('timeline-cues-layer'),
+      timelineProgress: document.getElementById('timeline-progress'),
+      timelinePlayhead: document.getElementById('timeline-playhead'),
+      jumpTimeInput: document.getElementById('jump-time-input'),
+      btnJumpTime: document.getElementById('btn-jump-time'),
+      btnPlay: document.getElementById('btn-play'),
+      playIcon: document.getElementById('play-icon'),
+      btnSkipBack: document.getElementById('btn-skip-back'),
+      btnSkipForward: document.getElementById('btn-skip-forward'),
+      btnSkipBack60: document.getElementById('btn-skip-back-60'),
+      btnSkipForward60: document.getElementById('btn-skip-forward-60'),
+      timeCurrent: document.getElementById('time-current'),
+      timeDuration: document.getElementById('time-duration'),
+      btnMute: document.getElementById('btn-mute'),
+      muteIcon: document.getElementById('mute-icon'),
+      volumeSlider: document.getElementById('volume-slider'),
+      speedSelect: document.getElementById('speed-select'),
+
+      tabBtnCues: document.getElementById('tab-btn-cues'),
+      tabBtnStyle: document.getElementById('tab-btn-style'),
+      panelCues: document.getElementById('panel-cues'),
+      panelStyle: document.getElementById('panel-style'),
+      cueCountBadge: document.getElementById('cue-count-badge'),
+      cueList: document.getElementById('cue-list'),
+      cueSearchInput: document.getElementById('cue-search-input'),
+      chkAutoFollow: document.getElementById('chk-auto-follow'),
+      pageInfo: document.getElementById('page-info'),
+      pageLabel: document.getElementById('page-label'),
+      btnPagePrev: document.getElementById('btn-page-prev'),
+      btnPageNext: document.getElementById('btn-page-next'),
+      btnAddCue: document.getElementById('btn-add-cue'),
+      btnOpenTranslate: document.getElementById('btn-open-translate'),
+      btnUndoTranslate: document.getElementById('btn-undo-translate'),
+      translateModal: document.getElementById('translate-modal'),
+      btnCloseTranslate: document.getElementById('btn-close-translate'),
+      trSourceLang: document.getElementById('tr-source-lang'),
+      trTargetLang: document.getElementById('tr-target-lang'),
+      trMode: document.getElementById('tr-mode'),
+      trScope: document.getElementById('tr-scope'),
+      trProgressWrap: document.getElementById('tr-progress-wrap'),
+      trStatusText: document.getElementById('tr-status-text'),
+      trPercent: document.getElementById('tr-percent'),
+      trProgressBar: document.getElementById('tr-progress-bar'),
+      trErrorBox: document.getElementById('tr-error-box'),
+      btnRunTranslate: document.getElementById('btn-run-translate'),
+      btnCancelTranslate: document.getElementById('btn-cancel-translate'),
+      btnCopyForTranslate: document.getElementById('btn-copy-for-translate'),
+      trPasteInput: document.getElementById('tr-paste-input'),
+      btnApplyPastedTranslate: document.getElementById('btn-apply-pasted-translate'),
+      btnClearCues: document.getElementById('btn-clear-cues'),
+      subtitleImportInput: document.getElementById('subtitle-import-input'),
+      videoFileInput: document.getElementById('video-file-input'),
+
+      styleFontSize: document.getElementById('style-font-size'),
+      styleFontSizeVal: document.getElementById('style-font-size-val'),
+      styleFontFamily: document.getElementById('style-font-family'),
+      styleTextColor: document.getElementById('style-text-color'),
+      styleTextColorHex: document.getElementById('style-text-color-hex'),
+      styleBgColor: document.getElementById('style-bg-color'),
+      styleBgColorHex: document.getElementById('style-bg-color-hex'),
+      styleBgOpacity: document.getElementById('style-bg-opacity'),
+      styleBgOpacityVal: document.getElementById('style-bg-opacity-val'),
+      styleEdge: document.getElementById('style-edge'),
+      styleOffsetY: document.getElementById('style-offset-y'),
+      styleOffsetYVal: document.getElementById('style-offset-y-val'),
+      styleBold: document.getElementById('style-bold'),
+
+      saveModal: document.getElementById('save-modal'),
+      btnOpenSaveModal: document.getElementById('btn-open-save-modal'),
+      btnCloseSaveModal: document.getElementById('btn-close-save-modal'),
+      saveProjectName: document.getElementById('save-project-name'),
+      btnSaveSlot: document.getElementById('btn-save-slot'),
+      btnSaveJsonModal: document.getElementById('btn-save-json-modal'),
+      savedSlotsList: document.getElementById('saved-slots-list'),
+      savedSlotsCount: document.getElementById('saved-slots-count'),
+
+      exportModal: document.getElementById('export-modal'),
+      btnOpenExport: document.getElementById('btn-open-export'),
+      btnCloseExport: document.getElementById('btn-close-export'),
+      exportStartInput: document.getElementById('export-start-input'),
+      exportEndInput: document.getElementById('export-end-input'),
+      exportResolution: document.getElementById('export-resolution'),
+      exportFps: document.getElementById('export-fps'),
+      btnExportVideo: document.getElementById('btn-export-video'),
+      btnCancelExport: document.getElementById('btn-cancel-export'),
+      exportProgressWrap: document.getElementById('export-progress-wrap'),
+      exportStatusText: document.getElementById('export-status-text'),
+      exportPercent: document.getElementById('export-percent'),
+      exportProgressBar: document.getElementById('export-progress-bar'),
+      btnExportSrt: document.getElementById('btn-export-srt'),
+      btnExportVtt: document.getElementById('btn-export-vtt'),
+      btnExportJson: document.getElementById('btn-export-json'),
+
+      githubModal: document.getElementById('github-modal'),
+      btnGithubGuide: document.getElementById('btn-github-guide'),
+      btnCloseGithub: document.getElementById('btn-close-github'),
+      btnOkGithub: document.getElementById('btn-ok-github'),
+
+      toastContainer: document.getElementById('toast-container')
+    };
+
+    // ============================
+    // Utilities (4-hour friendly timestamps)
+    // ============================
+    function hexToRgba(hex, alpha) {
+      const clean = hex.replace('#', '');
+      const r = parseInt(clean.substring(0, 2), 16) || 0;
+      const g = parseInt(clean.substring(2, 4), 16) || 0;
+      const b = parseInt(clean.substring(4, 6), 16) || 0;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function formatTimeShort(sec, forceHours = false) {
+      const s = Math.max(0, Number.isFinite(sec) ? sec : 0);
+      const hrs = Math.floor(s / 3600);
+      const mins = Math.floor((s % 3600) / 60);
+      const rem = s % 60;
+      const whole = Math.floor(rem);
+      const tenths = Math.floor((rem - whole) * 10);
+      if (forceHours || hrs > 0 || getDuration() >= 3600) {
+        return `${hrs}:${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
+      }
+      return `${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
+    }
+
+    function formatTimeInput(sec) {
+      const s = Math.max(0, Number.isFinite(sec) ? sec : 0);
+      const hrs = Math.floor(s / 3600);
+      const mins = Math.floor((s % 3600) / 60);
+      const rem = s % 60;
+      const whole = Math.floor(rem);
+      const tenths = Math.floor((rem - whole) * 10);
+      if (hrs > 0 || getDuration() >= 3600) {
+        return `${hrs}:${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
+      }
+      return `${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
+    }
+
+    function formatTimeSrt(sec, sep = ',') {
+      const s = Math.max(0, Number.isFinite(sec) ? sec : 0);
+      const hrs = Math.floor(s / 3600);
+      const mins = Math.floor((s % 3600) / 60);
+      const secs = Math.floor(s % 60);
+      const ms = Math.round((s - Math.floor(s)) * 1000);
+      const safeMs = ms >= 1000 ? 999 : ms;
+      return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}${sep}${String(safeMs).padStart(3, '0')}`;
+    }
+
+    function parseTimestamp(str) {
+      if (!str) return 0;
+      const clean = String(str).trim().replace(',', '.');
+      if (/^\d+(\.\d+)?$/.test(clean)) return Math.max(0, parseFloat(clean));
+      const parts = clean.split(':').map(Number);
+      if (parts.some(n => Number.isNaN(n) || n < 0)) return 0;
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      return parts[0] || 0;
+    }
+
+    function formatClockNow() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+    }
+
+    function generateId() {
+      return 'cue-' + Math.random().toString(36).slice(2, 9);
+    }
+
+    function showToast(msg, type = 'info') {
+      const div = document.createElement('div');
+      const colorClass = type === 'error'
+        ? 'bg-[#3d1519] border-[#ff4d6d]/50 text-[#ffd6dc]'
+        : type === 'success'
+        ? 'bg-[#152f1e] border-[#4ade80]/50 text-[#d1fae5]'
+        : 'bg-[#262626] border-[#444] text-white';
+      div.className = `toast-anim px-4 py-2 rounded-full border text-xs font-medium shadow-xl ${colorClass}`;
+      div.textContent = msg;
+      el.toastContainer.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => div.remove(), 260);
+      }, 2600);
+    }
+
+    // ============================
+    // IndexedDB Storage (High capacity for 4-hour projects)
+    // ============================
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        if (typeof indexedDB === 'undefined') {
+          reject(new Error('IndexedDB unavailable'));
+          return;
+        }
+        const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE_AUTO)) {
+            db.createObjectStore(IDB_STORE_AUTO, { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains(IDB_STORE_SLOTS)) {
+            db.createObjectStore(IDB_STORE_SLOTS, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbPut(storeName, value) {
+      return new Promise((resolve, reject) => {
+        if (!dbInstance) { reject(new Error('No DB')); return; }
+        const tx = dbInstance.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(value);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function idbGet(storeName, key) {
+      return new Promise((resolve, reject) => {
+        if (!dbInstance) { reject(new Error('No DB')); return; }
+        const tx = dbInstance.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbGetAll(storeName) {
+      return new Promise((resolve, reject) => {
+        if (!dbInstance) { reject(new Error('No DB')); return; }
+        const tx = dbInstance.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbDelete(storeName, key) {
+      return new Promise((resolve, reject) => {
+        if (!dbInstance) { reject(new Error('No DB')); return; }
+        const tx = dbInstance.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).delete(key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function saveLocal() {
+      clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = setTimeout(async () => {
+        const payload = {
+          id: 'current',
+          cues: state.cues,
+          style: state.style,
+          videoName: state.videoName,
+          youtubeId: state.youtubeId,
+          updatedAt: Date.now()
+        };
+        let saved = false;
+        if (dbInstance) {
+          try {
+            await idbPut(IDB_STORE_AUTO, payload);
+            saved = true;
+          } catch (e) { /* fallback below */ }
+        }
+        if (!saved) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+              cues: state.cues,
+              style: state.style,
+              videoName: state.videoName
+            }));
+            saved = true;
+          } catch (e) { /* storage full or blocked */ }
+        }
+        if (el.autosaveLabel) {
+          el.autosaveLabel.textContent = saved ? `自動保存 ${formatClockNow()}` : '一時保存（メモリ）';
+        }
+      }, 350);
+    }
+
+    async function loadSavedState() {
+      try {
+        dbInstance = await openDB();
+      } catch (e) {
+        dbInstance = null;
+      }
+
+      if (dbInstance) {
+        try {
+          const rec = await idbGet(IDB_STORE_AUTO, 'current');
+          if (rec && Array.isArray(rec.cues) && rec.cues.length > 0) {
+            state.cues = rec.cues.map(c => ({
+              id: c.id || generateId(),
+              start: Number(c.start) || 0,
+              end: Math.max((Number(c.start) || 0) + 0.3, Number(c.end) || 2),
+              text: String(c.text || '')
+            }));
+            if (rec.style) state.style = { ...DEFAULT_STYLE, ...rec.style };
+            if (rec.videoName) state.videoName = rec.videoName;
+            if (rec.youtubeId) state.youtubeId = rec.youtubeId;
+            sortCues();
+            if (el.autosaveLabel) el.autosaveLabel.textContent = '前回の続きを復元済み';
+            return;
+          }
+        } catch (e) { /* fallback */ }
+      }
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.cues) && parsed.cues.length > 0) {
+          state.cues = parsed.cues.map(c => ({
+            id: c.id || generateId(),
+            start: Number(c.start) || 0,
+            end: Math.max((Number(c.start) || 0) + 0.3, Number(c.end) || 2),
+            text: String(c.text || '')
+          }));
+        }
+        if (parsed.style) state.style = { ...DEFAULT_STYLE, ...parsed.style };
+        if (parsed.videoName) state.videoName = parsed.videoName;
+        sortCues();
+      } catch (e) { /* ignore */ }
+    }
+
+    async function renderSavedSlots() {
+      el.savedSlotsList.innerHTML = '';
+      if (!dbInstance) {
+        el.savedSlotsCount.textContent = '0 件';
+        el.savedSlotsList.innerHTML = '<div class="text-xs text-[#888] py-4 text-center">お使いの環境ではブラウザ保存（IndexedDB）を利用できません。「JSONファイル保存」をお使いください。</div>';
+        return;
+      }
+      let slots = [];
+      try {
+        slots = await idbGetAll(IDB_STORE_SLOTS);
+      } catch (e) {
+        slots = [];
+      }
+      slots.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      el.savedSlotsCount.textContent = `${slots.length} 件`;
+
+      if (slots.length === 0) {
+        el.savedSlotsList.innerHTML = '<div class="text-xs text-[#777] py-6 text-center bg-[#151515] rounded-xl border border-[#2a2a2a]">まだ保存されたプロジェクトはありません。</div>';
+        return;
+      }
+
+      slots.forEach(slot => {
+        const row = document.createElement('div');
+        row.className = 'p-3 rounded-xl bg-[#222] border border-[#323232] flex items-center justify-between gap-2';
+
+        const info = document.createElement('div');
+        info.className = 'min-w-0';
+        const d = new Date(slot.updatedAt || Date.now());
+        const dateStr = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        info.innerHTML = `
+          <div class="text-xs font-semibold text-white truncate"></div>
+          <div class="text-[10px] text-[#999] mt-0.5">${slot.cues?.length || 0} 件の字幕 · ${dateStr}</div>
+        `;
+        info.querySelector('div').textContent = slot.name || '無題のプロジェクト';
+
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-1.5 shrink-0';
+
+        const loadBtn = document.createElement('button');
+        loadBtn.type = 'button';
+        loadBtn.className = 'px-2.5 py-1 rounded-lg bg-[#333] hover:bg-[#444] text-[11px] font-medium text-white transition';
+        loadBtn.textContent = '読込';
+        loadBtn.addEventListener('click', () => {
+          state.cues = Array.isArray(slot.cues) ? structuredClone(slot.cues) : [];
+          if (slot.style) applyStyleChange(slot.style);
+          if (slot.videoName) state.videoName = slot.videoName;
+          if (slot.youtubeId) {
+            loadYouTubeVideo(slot.youtubeId, false);
+          }
+          state.currentPage = 1;
+          sortCues();
+          saveLocal();
+          renderCueList();
+          updatePlaybackUI();
+          el.saveModal.classList.add('hidden');
+          showToast(`「${slot.name}」を読み込みました`, 'success');
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'p-1.5 rounded-lg hover:bg-[#3a2020] text-[#888] hover:text-[#ff6b6b] transition';
+        delBtn.title = '削除';
+        delBtn.innerHTML = '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i>';
+        delBtn.addEventListener('click', async () => {
+          await idbDelete(IDB_STORE_SLOTS, slot.id);
+          renderSavedSlots();
+          showToast('保存データを削除しました');
+        });
+
+        actions.append(loadBtn, delBtn);
+        row.append(info, actions);
+        el.savedSlotsList.appendChild(row);
+      });
+      if (window.lucide) lucide.createIcons({ nodes: [el.savedSlotsList] });
+    }
+
+    async function saveNamedSlot() {
+      if (!dbInstance) {
+        exportJson();
+        showToast('JSONファイルとして保存しました');
+        return;
+      }
+      const name = (el.saveProjectName.value.trim() || state.videoName || '無題のプロジェクト');
+      const slot = {
+        id: 'proj-' + Date.now(),
+        name,
+        cues: structuredClone(state.cues),
+        style: structuredClone(state.style),
+        videoName: state.videoName,
+        youtubeId: state.youtubeId,
+        updatedAt: Date.now()
+      };
+      try {
+        await idbPut(IDB_STORE_SLOTS, slot);
+        el.saveProjectName.value = '';
+        await renderSavedSlots();
+        showToast(`「${name}」を保存しました`, 'success');
+      } catch (e) {
+        showToast('保存に失敗しました（空き容量を確認してください）', 'error');
+      }
+    }
+
+    // ============================
+    // Playback & Zoom Window Helpers
+    // ============================
+    function getCurrentTime() {
+      if (state.mode === 'video') return el.videoEl.currentTime || 0;
+      if (state.mode === 'youtube' && ytPlayer && ytReady && typeof ytPlayer.getCurrentTime === 'function') {
+        try { return ytPlayer.getCurrentTime() || 0; } catch (e) { return 0; }
+      }
+      return state.demoTime;
+    }
+
+    function getDuration() {
+      if (state.mode === 'video') {
+        return Number.isFinite(el.videoEl.duration) && el.videoEl.duration > 0 ? el.videoEl.duration : 0;
+      }
+      if (state.mode === 'youtube' && ytPlayer && ytReady && typeof ytPlayer.getDuration === 'function') {
+        try { return ytPlayer.getDuration() || 0; } catch (e) { return 0; }
+      }
+      return state.demoDuration;
+    }
+
+    function getTimelineWindow() {
+      const dur = getDuration();
+      if (dur <= 0) return { start: 0, end: 30 };
+      const zoom = state.timelineZoom || 1;
+      if (zoom <= 1) return { start: 0, end: dur };
+      const span = Math.max(10, dur / zoom);
+      const t = getCurrentTime();
+      let start = t - span / 2;
+      if (start < 0) start = 0;
+      if (start + span > dur) start = Math.max(0, dur - span);
+      return { start, end: start + span };
+    }
+
+    function seekTo(sec) {
+      const dur = getDuration();
+      const clamped = Math.max(0, dur > 0 ? Math.min(dur, sec) : sec);
+      if (state.mode === 'video') {
+        el.videoEl.currentTime = clamped;
+      } else if (state.mode === 'youtube' && ytPlayer && ytReady && typeof ytPlayer.seekTo === 'function') {
+        try { ytPlayer.seekTo(clamped, true); } catch (e) {}
+      } else {
+        state.demoTime = clamped;
+        renderDemoCanvas(clamped);
+      }
+      updatePlaybackUI();
+    }
+
+    // Fast O(log n) lookup for 4-hour videos with thousands of cues
+    function findActiveCueIndex(t) {
+      const arr = state.cues;
+      let lo = 0;
+      let hi = arr.length - 1;
+      let candidate = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (arr[mid].start <= t) {
+          candidate = mid;
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      if (candidate === -1) return -1;
+      // Check candidate and a few preceding entries for overlaps
+      for (let i = candidate; i >= Math.max(0, candidate - 8); i--) {
+        const c = arr[i];
+        if (t >= c.start && t <= c.end && c.text.trim() !== '') return i;
+      }
+      return -1;
+    }
+
+    function getActiveCue(t) {
+      const idx = findActiveCueIndex(t);
+      return idx >= 0 ? state.cues[idx] : null;
+    }
+
+    // ============================
+    // Animated Demo Canvas
+    // ============================
+    function renderDemoCanvas(t) {
+      const canvas = el.demoCanvas;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      const shift = Math.sin(t * 0.28) * 18;
+      grad.addColorStop(0, `hsl(${222 + shift}, 28%, 13%)`);
+      grad.addColorStop(0.55, `hsl(${238 + shift}, 22%, 17%)`);
+      grad.addColorStop(1, `hsl(${345 + shift * 0.5}, 30%, 15%)`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      const drawOrb = (x, y, r, color) => {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawOrb(w * (0.28 + Math.sin(t * 0.4) * 0.06), h * 0.35, 360, 'rgba(255, 0, 51, 0.14)');
+      drawOrb(w * (0.76 + Math.cos(t * 0.35) * 0.05), h * 0.55, 380, 'rgba(96, 165, 250, 0.12)');
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= w; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      for (let y = 0; y <= h; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+      const barCount = 32;
+      const barW = 10;
+      const gap = 8;
+      const totalW = barCount * (barW + gap) - gap;
+      const startX = (w - totalW) / 2;
+      const centerY = h * 0.44;
+      for (let i = 0; i < barCount; i++) {
+        const wave = Math.abs(Math.sin(t * 3.1 + i * 0.42)) * 0.7 + Math.abs(Math.cos(t * 1.9 + i * 0.25)) * 0.3;
+        const bh = 16 + wave * 78;
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 0, 51, 0.55)' : 'rgba(255, 255, 255, 0.28)';
+        ctx.beginPath();
+        ctx.roundRect(startX + i * (barW + gap), centerY - bh / 2, barW, bh, 5);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.font = '700 42px "Inter", "Noto Sans JP", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('DEMO PREVIEW', w / 2, h * 0.25);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.48)';
+      ctx.font = '500 20px "Inter", "Noto Sans JP", sans-serif';
+      ctx.fillText('字幕の見た目やタイミング・保存を自由に試せます', w / 2, h * 0.32);
+
+      const m = 36, l = 28;
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(m, m + l); ctx.lineTo(m, m); ctx.lineTo(m + l, m);
+      ctx.moveTo(w - m - l, m); ctx.lineTo(w - m, m); ctx.lineTo(w - m, m + l);
+      ctx.moveTo(m, h - m - l); ctx.lineTo(m, h - m); ctx.lineTo(m + l, h - m);
+      ctx.moveTo(w - m - l, h - m); ctx.lineTo(w - m, h - m); ctx.lineTo(w - m, h - m - l);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.beginPath();
+      ctx.roundRect(w - 150, 32, 114, 34, 8);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.font = '600 16px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(formatTimeShort(t), w - 93, 49);
+    }
+
+    // ============================
+    // Subtitle Live Overlay Rendering
+    // ============================
+    function getTextShadowCss(edge) {
+      switch (edge) {
+        case 'shadow':
+          return '0 2px 6px rgba(0,0,0,0.9), 0 0 3px rgba(0,0,0,0.85)';
+        case 'outline':
+          return '-1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 2px 5px rgba(0,0,0,0.6)';
+        case 'raised':
+          return '0 1px 0 rgba(255,255,255,0.35), 0 2px 0 #000, 0 3px 5px rgba(0,0,0,0.75)';
+        default:
+          return 'none';
+      }
+    }
+
+    function updateSubtitleOverlay(t) {
+      const idx = state.ccEnabled ? findActiveCueIndex(t) : -1;
+      const cue = idx >= 0 ? state.cues[idx] : null;
+      const overlay = el.subtitleOverlay;
+      const box = el.subtitleTextBox;
+
+      if (!cue) {
+        box.innerHTML = '';
+        box.style.display = 'none';
+      } else {
+        box.style.display = 'block';
+        const s = state.style;
+        const stageWidth = el.dropZone.clientWidth || 640;
+        const basePx = Math.max(12, Math.round(stageWidth * 0.031));
+        const finalPx = Math.round(basePx * (s.fontSize / 100));
+
+        overlay.style.top = '';
+        overlay.style.bottom = '';
+        overlay.style.transform = '';
+        if (s.position === 'top') {
+          overlay.style.top = `${s.offsetY}%`;
+        } else if (s.position === 'middle') {
+          overlay.style.top = '50%';
+          overlay.style.transform = 'translateY(-50%)';
+        } else {
+          overlay.style.bottom = `${s.offsetY}%`;
+        }
+
+        const span = document.createElement('span');
+        span.className = s.boxMode === 'block' ? 'yt-caption-block' : 'yt-caption-line';
+        span.textContent = cue.text;
+        span.style.fontSize = `${finalPx}px`;
+        span.style.fontFamily = FONT_MAP[s.fontFamily] || FONT_MAP.sans;
+        span.style.fontWeight = s.bold ? '700' : '500';
+        span.style.color = s.textColor;
+        span.style.backgroundColor = hexToRgba(s.bgColor, s.bgOpacity / 100);
+        span.style.textShadow = getTextShadowCss(s.edge);
+
+        box.innerHTML = '';
+        box.appendChild(span);
+      }
+
+      const newActiveId = cue ? cue.id : null;
+      if (newActiveId !== state.activeCueId) {
+        state.activeCueId = newActiveId;
+
+        // Auto-follow page when playing a long video
+        if (state.autoFollow && !state.searchQuery && idx >= 0) {
+          const targetPage = Math.floor(idx / CUES_PER_PAGE) + 1;
+          if (targetPage !== state.currentPage) {
+            state.currentPage = targetPage;
+            renderCueList(false);
+          }
+        }
+
+        document.querySelectorAll('[data-cue-card]').forEach(card => {
+          const isAct = card.dataset.cueCard === newActiveId;
+          card.classList.toggle('border-[#ff0033]', isAct);
+          card.classList.toggle('bg-[#251a1d]', isAct);
+          card.classList.toggle('border-[#2e2e2e]', !isAct);
+          card.classList.toggle('bg-[#202020]', !isAct);
+        });
+      }
+    }
+
+    // ============================
+    // Playback Loop & UI Sync
+    // ============================
+    let lastWinStart = -1;
+    let lastWinEnd = -1;
+
+    function updatePlaybackUI() {
+      const t = getCurrentTime();
+      const dur = getDuration();
+      el.timeCurrent.textContent = formatTimeShort(t);
+      el.timeDuration.textContent = formatTimeShort(dur);
+
+      const win = getTimelineWindow();
+      const span = Math.max(0.1, win.end - win.start);
+      el.timelineWindowLabel.textContent = `${formatTimeShort(win.start)} - ${formatTimeShort(win.end)}`;
+
+      const pct = Math.min(100, Math.max(0, ((t - win.start) / span) * 100));
+      el.timelineProgress.style.width = `${pct}%`;
+      el.timelinePlayhead.style.left = `${pct}%`;
+
+      if (Math.abs(win.start - lastWinStart) > 0.5 || Math.abs(win.end - lastWinEnd) > 0.5) {
+        renderTimelineCues();
+        lastWinStart = win.start;
+        lastWinEnd = win.end;
+      }
+
+      updateSubtitleOverlay(t);
+    }
+
+    function updatePlayButtonIcon() {
+      el.playIcon.setAttribute('data-lucide', state.isPlaying ? 'pause' : 'play');
+      el.playIcon.classList.toggle('ml-0.5', !state.isPlaying);
+      if (window.lucide) lucide.createIcons({ nodes: [el.btnPlay] });
+    }
+
+    function demoLoop(ts) {
+      if (!state.isPlaying || state.mode !== 'demo') {
+        lastFrameTs = null;
+        return;
+      }
+      if (lastFrameTs !== null) {
+        const dt = (ts - lastFrameTs) / 1000;
+        state.demoTime += dt * state.playbackRate;
+        if (state.demoTime >= state.demoDuration) state.demoTime = 0;
+      }
+      lastFrameTs = ts;
+      renderDemoCanvas(state.demoTime);
+      updatePlaybackUI();
+      demoRafId = requestAnimationFrame(demoLoop);
+    }
+
+    function togglePlay() {
+      if (state.isExporting) return;
+      if (state.mode === 'video') {
+        if (el.videoEl.paused) el.videoEl.play().catch(() => {});
+        else el.videoEl.pause();
+      } else if (state.mode === 'youtube' && ytPlayer && ytReady) {
+        try {
+          if (state.isPlaying) ytPlayer.pauseVideo();
+          else ytPlayer.playVideo();
+        } catch (e) {}
+      } else {
+        state.isPlaying = !state.isPlaying;
+        updatePlayButtonIcon();
+        if (state.isPlaying) {
+          lastFrameTs = null;
+          cancelAnimationFrame(demoRafId);
+          demoRafId = requestAnimationFrame(demoLoop);
+        } else {
+          cancelAnimationFrame(demoRafId);
+        }
+      }
+    }
+
+    function pausePlayback() {
+      if (state.mode === 'video') {
+        el.videoEl.pause();
+      } else if (state.mode === 'youtube' && ytPlayer && ytReady) {
+        try { ytPlayer.pauseVideo(); } catch (e) {}
+        state.isPlaying = false;
+        updatePlayButtonIcon();
+      } else {
+        state.isPlaying = false;
+        cancelAnimationFrame(demoRafId);
+        updatePlayButtonIcon();
+      }
+    }
+
+    // ============================
+    // Render Timeline Cues (Windowed & capped for 4-hour performance)
+    // ============================
+    function renderTimelineCues() {
+      const win = getTimelineWindow();
+      const span = Math.max(0.1, win.end - win.start);
+      el.timelineCuesLayer.innerHTML = '';
+
+      const frag = document.createDocumentFragment();
+      let count = 0;
+      const maxBars = 400; // cap DOM nodes for ultra-long videos
+      for (let i = 0; i < state.cues.length; i++) {
+        const cue = state.cues[i];
+        if (cue.end < win.start) continue;
+        if (cue.start > win.end) break;
+
+        const left = Math.max(0, Math.min(100, ((cue.start - win.start) / span) * 100));
+        const right = Math.max(left + 0.35, Math.min(100, ((cue.end - win.start) / span) * 100));
+        const bar = document.createElement('div');
+        bar.className = 'timeline-cue absolute top-1.5 bottom-1.5 rounded-[2px] bg-[#ff0033]/55 border border-[#ff4d6d]/80';
+        bar.style.left = `${left}%`;
+        bar.style.width = `${right - left}%`;
+        bar.title = `${formatTimeShort(cue.start)} - ${formatTimeShort(cue.end)}: ${cue.text.replace(/\n/g, ' ')}`;
+        frag.appendChild(bar);
+        count++;
+        if (count >= maxBars) break;
+      }
+      el.timelineCuesLayer.appendChild(frag);
+    }
+
+    // ============================
+    // Render Cue List Editor (Searchable + Paginated)
+    // ============================
+    function sortCues() {
+      state.cues.sort((a, b) => a.start - b.start || a.end - b.end);
+    }
+
+    function getFilteredCues() {
+      const q = state.searchQuery.trim().toLowerCase();
+      if (!q) return state.cues.map((cue, idx) => ({ cue, idx }));
+      const out = [];
+      for (let i = 0; i < state.cues.length; i++) {
+        const cue = state.cues[i];
+        if (cue.text.toLowerCase().includes(q) || formatTimeShort(cue.start).includes(q)) {
+          out.push({ cue, idx: i });
+        }
+      }
+      return out;
+    }
+
+    function renderCueList(refreshTimeline = true) {
+      const filtered = getFilteredCues();
+      const total = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / CUES_PER_PAGE));
+      if (state.currentPage > totalPages) state.currentPage = totalPages;
+      if (state.currentPage < 1) state.currentPage = 1;
+
+      const startIdx = (state.currentPage - 1) * CUES_PER_PAGE;
+      const pageItems = filtered.slice(startIdx, startIdx + CUES_PER_PAGE);
+
+      el.cueCountBadge.textContent = String(state.cues.length);
+      el.pageInfo.textContent = total === 0
+        ? '0 件'
+        : `${total} 件中 ${startIdx + 1}–${startIdx + pageItems.length}`;
+      el.pageLabel.textContent = `${state.currentPage} / ${totalPages}`;
+      el.btnPagePrev.disabled = state.currentPage <= 1;
+      el.btnPageNext.disabled = state.currentPage >= totalPages;
+
+      el.cueList.innerHTML = '';
+
+      if (pageItems.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'py-12 text-center text-xs text-[#888] flex flex-col items-center gap-2';
+        empty.innerHTML = state.searchQuery
+          ? '<p>検索条件に一致する字幕はありません。</p>'
+          : `<i data-lucide="subtitles" class="w-8 h-8 text-[#555]"></i>
+             <p>まだ字幕がありません。</p>
+             <p class="text-[11px] text-[#666]">「現在位置に追加」または SRT / VTT 読込から始めてください。</p>`;
+        el.cueList.appendChild(empty);
+        if (window.lucide) lucide.createIcons({ nodes: [empty] });
+        if (refreshTimeline) renderTimelineCues();
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      pageItems.forEach(({ cue, idx }) => {
+        const isActive = cue.id === state.activeCueId;
+        const card = document.createElement('div');
+        card.dataset.cueCard = cue.id;
+        card.className = `rounded-xl border p-2.5 flex flex-col gap-2 transition ${isActive ? 'border-[#ff0033] bg-[#251a1d]' : 'border-[#2e2e2e] bg-[#202020]'}`;
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-center justify-between gap-1.5 flex-wrap';
+
+        const leftGroup = document.createElement('div');
+        leftGroup.className = 'flex items-center gap-1';
+
+        const numBtn = document.createElement('button');
+        numBtn.type = 'button';
+        numBtn.className = 'text-[11px] font-mono font-bold text-[#aaa] hover:text-white px-1.5 py-0.5 rounded bg-[#2c2c2c] transition';
+        numBtn.textContent = `#${idx + 1}`;
+        numBtn.title = 'この開始位置へジャンプ';
+        numBtn.addEventListener('click', () => seekTo(cue.start));
+
+        const startInput = document.createElement('input');
+        startInput.type = 'text';
+        startInput.value = formatTimeInput(cue.start);
+        startInput.className = 'w-[76px] bg-[#161616] border border-[#363636] focus:border-[#ff0033] rounded px-1.5 py-0.5 text-[11px] font-mono text-white outline-none';
+        startInput.title = '開始時刻 (例 1:23:45.0 / 02:10 / 130)';
+        startInput.addEventListener('change', () => {
+          const val = parseTimestamp(startInput.value);
+          cue.start = +val.toFixed(1);
+          if (cue.end <= cue.start) cue.end = +(cue.start + 0.5).toFixed(1);
+          sortCues();
+          saveLocal();
+          renderCueList();
+          updatePlaybackUI();
+        });
+
+        const arrow = document.createElement('span');
+        arrow.className = 'text-[#666] text-[11px]';
+        arrow.textContent = '→';
+
+        const endInput = document.createElement('input');
+        endInput.type = 'text';
+        endInput.value = formatTimeInput(cue.end);
+        endInput.className = 'w-[76px] bg-[#161616] border border-[#363636] focus:border-[#ff0033] rounded px-1.5 py-0.5 text-[11px] font-mono text-white outline-none';
+        endInput.title = '終了時刻 (例 1:23:49.0 / 02:14 / 134)';
+        endInput.addEventListener('change', () => {
+          const val = parseTimestamp(endInput.value);
+          cue.end = +Math.max(cue.start + 0.2, val).toFixed(1);
+          endInput.value = formatTimeInput(cue.end);
+          saveLocal();
+          renderTimelineCues();
+          updatePlaybackUI();
+        });
+
+        leftGroup.append(numBtn, startInput, arrow, endInput);
+
+        const rightGroup = document.createElement('div');
+        rightGroup.className = 'flex items-center gap-1';
+
+        const setStartBtn = document.createElement('button');
+        setStartBtn.type = 'button';
+        setStartBtn.className = 'px-1.5 py-0.5 rounded bg-[#2a2a2a] hover:bg-[#3a3a3a] text-[10px] text-[#ccc] transition';
+        setStartBtn.textContent = '開始=今';
+        setStartBtn.title = '現在の再生位置を開始時刻に設定';
+        setStartBtn.addEventListener('click', () => {
+          const now = +getCurrentTime().toFixed(1);
+          cue.start = now;
+          if (cue.end <= cue.start) cue.end = +(now + 2).toFixed(1);
+          sortCues();
+          saveLocal();
+          renderCueList();
+          updatePlaybackUI();
+        });
+
+        const setEndBtn = document.createElement('button');
+        setEndBtn.type = 'button';
+        setEndBtn.className = 'px-1.5 py-0.5 rounded bg-[#2a2a2a] hover:bg-[#3a3a3a] text-[10px] text-[#ccc] transition';
+        setEndBtn.textContent = '終了=今';
+        setEndBtn.title = '現在の再生位置を終了時刻に設定';
+        setEndBtn.addEventListener('click', () => {
+          const now = +getCurrentTime().toFixed(1);
+          cue.end = Math.max(cue.start + 0.2, now);
+          saveLocal();
+          renderCueList();
+          updatePlaybackUI();
+        });
+
+        const trBtn = document.createElement('button');
+        trBtn.type = 'button';
+        trBtn.className = 'p-1 rounded hover:bg-[#1e3a8a] text-[#60a5fa] hover:text-white transition';
+        trBtn.title = 'この字幕を翻訳';
+        trBtn.innerHTML = '<i data-lucide="languages" class="w-3.5 h-3.5"></i>';
+        trBtn.addEventListener('click', async () => {
+          if (!cue.text.trim()) return;
+          trBtn.disabled = true;
+          trBtn.classList.add('opacity-50');
+          try {
+            const src = el.trSourceLang.value;
+            const tgt = el.trTargetLang.value;
+            if (src === tgt) {
+              showToast('元の言語と翻訳先の言語が同じです', 'error');
+              return;
+            }
+            const translated = await translateTextApi(cue.text, src, tgt);
+            if (!state.preTranslateBackup) {
+              state.preTranslateBackup = structuredClone(state.cues);
+              el.btnUndoTranslate.classList.remove('hidden');
+            }
+            cue.text = el.trMode.value === 'bilingual' ? `${cue.text}\n${translated}` : translated;
+            textarea.value = cue.text;
+            saveLocal();
+            updateSubtitleOverlay(getCurrentTime());
+            showToast('1件を翻訳しました', 'success');
+          } catch (err) {
+            showToast('翻訳サービスに接続できませんでした。一括コピペ翻訳もお試しください。', 'error');
+          } finally {
+            trBtn.disabled = false;
+            trBtn.classList.remove('opacity-50');
+          }
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'p-1 rounded hover:bg-[#3a2020] text-[#888] hover:text-[#ff6b6b] transition';
+        delBtn.title = '削除';
+        delBtn.innerHTML = '<i data-lucide="x" class="w-3.5 h-3.5"></i>';
+        delBtn.addEventListener('click', () => {
+          state.cues = state.cues.filter(c => c.id !== cue.id);
+          saveLocal();
+          renderCueList();
+          updatePlaybackUI();
+        });
+
+        rightGroup.append(setStartBtn, setEndBtn, trBtn, delBtn);
+        topRow.append(leftGroup, rightGroup);
+
+        const textarea = document.createElement('textarea');
+        textarea.rows = 2;
+        textarea.value = cue.text;
+        textarea.placeholder = '字幕テキストを入力（改行可）';
+        textarea.className = 'w-full bg-[#141414] border border-[#323232] focus:border-[#ff0033] rounded-lg px-2.5 py-1.5 text-xs sm:text-[13px] text-white leading-relaxed resize-y outline-none';
+        textarea.addEventListener('input', () => {
+          cue.text = textarea.value;
+          saveLocal();
+          updateSubtitleOverlay(getCurrentTime());
+        });
+        textarea.addEventListener('focus', () => {
+          if (getCurrentTime() < cue.start || getCurrentTime() > cue.end) {
+            seekTo(cue.start + 0.05);
+          }
+        });
+
+        card.append(topRow, textarea);
+        frag.appendChild(card);
+      });
+
+      el.cueList.appendChild(frag);
+      if (window.lucide) lucide.createIcons({ nodes: [el.cueList] });
+      if (refreshTimeline) renderTimelineCues();
+    }
+
+    // ============================
+    // Style Controls Sync
+    // ============================
+    function syncStyleInputs() {
+      const s = state.style;
+      el.styleFontSize.value = s.fontSize;
+      el.styleFontSizeVal.textContent = `${s.fontSize}%`;
+      el.styleFontFamily.value = s.fontFamily;
+      el.styleTextColor.value = s.textColor;
+      el.styleTextColorHex.textContent = s.textColor.toUpperCase();
+      el.styleBgColor.value = s.bgColor;
+      el.styleBgColorHex.textContent = s.bgColor.toUpperCase();
+      el.styleBgOpacity.value = s.bgOpacity;
+      el.styleBgOpacityVal.textContent = `${s.bgOpacity}%`;
+      el.styleEdge.value = s.edge;
+      el.styleOffsetY.value = s.offsetY;
+      el.styleOffsetYVal.textContent = `${s.offsetY}%`;
+      el.styleBold.checked = !!s.bold;
+
+      document.querySelectorAll('.box-mode-btn').forEach(btn => {
+        const active = btn.dataset.boxMode === s.boxMode;
+        btn.classList.toggle('border-[#ff0033]', active);
+        btn.classList.toggle('bg-[#ff0033]/15', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('border-[#333]', !active);
+        btn.classList.toggle('bg-[#242424]', !active);
+        btn.classList.toggle('text-[#aaa]', !active);
+      });
+
+      document.querySelectorAll('.pos-btn').forEach(btn => {
+        const active = btn.dataset.pos === s.position;
+        btn.classList.toggle('border-[#ff0033]', active);
+        btn.classList.toggle('bg-[#ff0033]/15', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('border-[#333]', !active);
+        btn.classList.toggle('bg-[#242424]', !active);
+        btn.classList.toggle('text-[#aaa]', !active);
+      });
+    }
+
+    function applyStyleChange(patch) {
+      state.style = { ...state.style, ...patch };
+      syncStyleInputs();
+      saveLocal();
+      updateSubtitleOverlay(getCurrentTime());
+    }
+
+    // ============================
+    // Video File Loading (4-hour+ streaming local playback)
+    // ============================
+    function loadVideoFile(file) {
+      if (!file || !file.type.startsWith('video/')) {
+        showToast('動画ファイル（MP4 / WebM / MOV など）を選択してください', 'error');
+        return;
+      }
+      pausePlayback();
+      if (videoObjectUrl) URL.revokeObjectURL(videoObjectUrl);
+      videoObjectUrl = URL.createObjectURL(file);
+
+      stopYtPolling();
+      state.mode = 'video';
+      state.youtubeId = null;
+      state.videoName = file.name.replace(/\.[^/.]+$/, '');
+      el.videoEl.src = videoObjectUrl;
+      el.videoEl.classList.remove('hidden');
+      el.demoCanvas.classList.add('hidden');
+      el.ytPlayerWrap.classList.add('hidden');
+      el.stageClickArea.classList.remove('hidden');
+      el.btnSwitchDemo.classList.remove('hidden');
+      el.sourceLabel.textContent = file.name;
+      el.videoMeta.textContent = '読み込み中...';
+
+      el.videoEl.onloadedmetadata = () => {
+        const dur = getDuration();
+        const sizeMB = Math.round(file.size / (1024 * 1024));
+        const sizeLabel = sizeMB >= 1024 ? `${(sizeMB / 1024).toFixed(1)} GB` : `${sizeMB} MB`;
+        el.videoMeta.textContent = `${el.videoEl.videoWidth} × ${el.videoEl.videoHeight} · ${sizeLabel}`;
+        el.videoEl.volume = parseFloat(el.volumeSlider.value);
+        el.videoEl.playbackRate = state.playbackRate;
+        el.exportStartInput.value = '0:00:00';
+        el.exportEndInput.placeholder = formatTimeSrt(dur).split(',')[0];
+        lastWinStart = -1;
+        renderCueList();
+        updatePlaybackUI();
+        showToast('動画を読み込みました（長時間動画もそのまま再生できます）', 'success');
+      };
+      el.videoEl.onerror = () => {
+        showToast('この動画形式はブラウザで再生できませんでした', 'error');
+      };
+    }
+
+    function switchToDemoMode() {
+      pausePlayback();
+      stopYtPolling();
+      state.mode = 'demo';
+      state.youtubeId = null;
+      state.videoName = 'sample-demo';
+      state.timelineZoom = 1;
+      el.videoEl.pause();
+      el.videoEl.removeAttribute('src');
+      el.videoEl.classList.add('hidden');
+      el.ytPlayerWrap.classList.add('hidden');
+      el.stageClickArea.classList.remove('hidden');
+      el.demoCanvas.classList.remove('hidden');
+      el.btnSwitchDemo.classList.add('hidden');
+      el.sourceLabel.textContent = 'デモ動画モード（30秒）';
+      el.videoMeta.textContent = '1280 × 720';
+      state.demoTime = 0;
+      lastWinStart = -1;
+      renderDemoCanvas(0);
+      renderTimelineCues();
+      updatePlaybackUI();
+    }
+
+    // ============================
+    // Subtitle Import / Export (SRT, VTT, JSON)
+    // ============================
+    function parseSrtOrVtt(text) {
+      const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/^\uFEFF/, '');
+      const blocks = normalized.split(/\n{2,}/);
+      const cues = [];
+      for (const block of blocks) {
+        const lines = block.trim().split('\n');
+        if (lines.length === 0) continue;
+        if (lines[0].startsWith('WEBVTT') || lines[0].startsWith('NOTE')) continue;
+
+        const timeLineIdx = lines.findIndex(l => l.includes('-->'));
+        if (timeLineIdx === -1) continue;
+
+        const parts = lines[timeLineIdx].split('-->');
+        const start = parseTimestamp(parts[0]);
+        const end = parseTimestamp(parts[1].trim().split(' ')[0]);
+        const content = lines.slice(timeLineIdx + 1).join('\n').trim();
+        if (!content) continue;
+        cues.push({
+          id: generateId(),
+          start: +start.toFixed(2),
+          end: +Math.max(start + 0.3, end).toFixed(2),
+          text: content
+        });
+      }
+      return cues;
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportSrt() {
+      sortCues();
+      const lines = state.cues.map((c, i) =>
+        `${i + 1}\n${formatTimeSrt(c.start, ',')} --> ${formatTimeSrt(c.end, ',')}\n${c.text}\n`
+      );
+      downloadBlob(new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' }), `${state.videoName}.srt`);
+      showToast('SRT ファイルをダウンロードしました', 'success');
+    }
+
+    function exportVtt() {
+      sortCues();
+      const lines = state.cues.map(c =>
+        `${formatTimeSrt(c.start, '.')} --> ${formatTimeSrt(c.end, '.')}\n${c.text}\n`
+      );
+      downloadBlob(new Blob(['WEBVTT\n\n' + lines.join('\n')], { type: 'text/vtt;charset=utf-8' }), `${state.videoName}.vtt`);
+      showToast('VTT ファイルをダウンロードしました', 'success');
+    }
+
+    function exportJson() {
+      const payload = JSON.stringify({
+        videoName: state.videoName,
+        cues: state.cues,
+        style: state.style,
+        exportedAt: new Date().toISOString()
+      }, null, 2);
+      downloadBlob(new Blob([payload], { type: 'application/json;charset=utf-8' }), `${state.videoName}-project.json`);
+      showToast('プロジェクト JSON を保存しました', 'success');
+    }
+
+    // ============================
+    // Canvas Burn-in Export (Range + Resolution + Streaming disk write)
+    // ============================
+    function drawSubtitleOnCanvas(ctx, w, h, cue, s) {
+      if (!cue || !cue.text.trim()) return;
+
+      const basePx = Math.max(14, Math.round(w * 0.031));
+      const fontSize = Math.round(basePx * (s.fontSize / 100));
+      const fontFamily = FONT_MAP[s.fontFamily] || FONT_MAP.sans;
+      const weight = s.bold ? '700' : '500';
+      ctx.font = `${weight} ${fontSize}px ${fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const maxTextWidth = w * 0.86;
+      const rawLines = cue.text.split('\n');
+      const wrappedLines = [];
+
+      for (const raw of rawLines) {
+        if (ctx.measureText(raw).width <= maxTextWidth || raw.length === 0) {
+          wrappedLines.push(raw);
+          continue;
+        }
+        let line = '';
+        for (const ch of raw) {
+          const test = line + ch;
+          if (ctx.measureText(test).width > maxTextWidth && line.length > 0) {
+            wrappedLines.push(line);
+            line = ch;
+          } else {
+            line = test;
+          }
+        }
+        if (line) wrappedLines.push(line);
+      }
+
+      const lineHeight = fontSize * 1.45;
+      const padX = fontSize * 0.42;
+      const padY = fontSize * 0.18;
+      const totalH = wrappedLines.length * lineHeight;
+
+      let startY;
+      if (s.position === 'top') {
+        startY = h * (s.offsetY / 100) + lineHeight / 2;
+      } else if (s.position === 'middle') {
+        startY = (h - totalH) / 2 + lineHeight / 2;
+      } else {
+        startY = h - h * (s.offsetY / 100) - totalH + lineHeight / 2;
+      }
+
+      const bgRgba = hexToRgba(s.bgColor, s.bgOpacity / 100);
+
+      if (s.boxMode === 'block' && s.bgOpacity > 0) {
+        const maxW = Math.max(...wrappedLines.map(l => ctx.measureText(l).width));
+        const bx = (w - maxW) / 2 - padX * 1.25;
+        const by = startY - lineHeight / 2 - padY * 0.8;
+        const bw = maxW + padX * 2.5;
+        const bh = totalH + padY * 1.6;
+        ctx.fillStyle = bgRgba;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, Math.max(4, fontSize * 0.22));
+        ctx.fill();
+      }
+
+      wrappedLines.forEach((line, idx) => {
+        const cy = startY + idx * lineHeight;
+        if (s.boxMode === 'line' && s.bgOpacity > 0 && line.length > 0) {
+          const tw = ctx.measureText(line).width;
+          const bx = (w - tw) / 2 - padX;
+          const by = cy - fontSize * 0.62 - padY * 0.35;
+          const bw = tw + padX * 2;
+          const bh = fontSize * 1.24 + padY * 0.7;
+          ctx.fillStyle = bgRgba;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, bw, bh, Math.max(3, fontSize * 0.16));
+          ctx.fill();
+        }
+
+        ctx.save();
+        if (s.edge === 'shadow') {
+          ctx.shadowColor = 'rgba(0,0,0,0.92)';
+          ctx.shadowBlur = Math.max(4, fontSize * 0.22);
+          ctx.shadowOffsetY = Math.max(2, fontSize * 0.08);
+        } else if (s.edge === 'outline') {
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = Math.max(3, fontSize * 0.14);
+          ctx.strokeStyle = '#000000';
+          ctx.strokeText(line, w / 2, cy);
+        } else if (s.edge === 'raised') {
+          ctx.fillStyle = '#000000';
+          ctx.fillText(line, w / 2, cy + Math.max(2, fontSize * 0.07));
+        }
+        ctx.fillStyle = s.textColor;
+        ctx.fillText(line, w / 2, cy);
+        ctx.restore();
+      });
+    }
+
+    function pickRecorderMimeType() {
+      const candidates = [
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
+      return candidates.find(t => MediaRecorder.isTypeSupported(t)) || '';
+    }
+
+    async function exportBurnInVideo() {
+      if (state.isExporting) return;
+      if (state.mode === 'youtube') {
+        showToast('YouTube再生モードでは動画の直接焼き付けはできません。SRT / VTT で書き出すか、動画ファイルを読み込んでください。', 'error');
+        return;
+      }
+      if (typeof MediaRecorder === 'undefined') {
+        showToast('お使いのブラウザは動画書き出し（MediaRecorder）に対応していません', 'error');
+        return;
+      }
+
+      pausePlayback();
+      const totalDur = getDuration();
+      if (totalDur <= 0) {
+        showToast('動画の長さを取得できませんでした', 'error');
+        return;
+      }
+
+      const rangeStart = Math.max(0, Math.min(totalDur - 0.5, parseTimestamp(el.exportStartInput.value || '0')));
+      const rawEnd = el.exportEndInput.value.trim();
+      const rangeEnd = rawEnd ? Math.min(totalDur, Math.max(rangeStart + 0.5, parseTimestamp(rawEnd))) : totalDur;
+      const rangeDur = Math.max(0.5, rangeEnd - rangeStart);
+
+      const isVideoMode = state.mode === 'video';
+      const srcW = isVideoMode ? (el.videoEl.videoWidth || 1280) : el.demoCanvas.width;
+      const srcH = isVideoMode ? (el.videoEl.videoHeight || 720) : el.demoCanvas.height;
+
+      const resChoice = el.exportResolution.value;
+      let outW = srcW;
+      let outH = srcH;
+      if (resChoice === '720' && srcH > 720) {
+        const scale = 720 / srcH;
+        outW = Math.round((srcW * scale) / 2) * 2;
+        outH = 720;
+      } else if (resChoice === '480' && srcH > 480) {
+        const scale = 480 / srcH;
+        outW = Math.round((srcW * scale) / 2) * 2;
+        outH = 480;
+      }
+      const targetFps = parseInt(el.exportFps.value, 10) || 30;
+      const bitrate = outH >= 1080 ? 5000000 : outH >= 720 ? 3200000 : 1800000;
+
+      const mimeType = pickRecorderMimeType();
+      const extGuess = mimeType.includes('mp4') ? 'mp4' : 'webm';
+
+      // Use File System Access API streaming write when available (prevents RAM overflow on 4-hour exports!)
+      let writableStream = null;
+      if (typeof window.showSaveFilePicker === 'function') {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: `${state.videoName}-subtitled.${extGuess}`,
+            types: [{
+              description: extGuess.toUpperCase() + ' Video',
+              accept: { [extGuess === 'mp4' ? 'video/mp4' : 'video/webm']: [`.${extGuess}`] }
+            }]
+          });
+          writableStream = await handle.createWritable();
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          writableStream = null;
+        }
+      }
+
+      state.isExporting = true;
+      state.exportCancelRequested = false;
+      el.btnExportVideo.disabled = true;
+      el.btnExportVideo.classList.add('opacity-50', 'cursor-not-allowed');
+      el.btnCancelExport.classList.remove('hidden');
+      el.exportProgressWrap.classList.remove('hidden');
+      el.exportProgressBar.style.width = '0%';
+      el.exportPercent.textContent = '0%';
+      el.exportStatusText.textContent = writableStream ? 'ディスクへ逐次保存の準備中...' : '書き出し準備中...';
+
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = outW;
+      offCanvas.height = outH;
+      const ctx = offCanvas.getContext('2d');
+
+      const canvasStream = offCanvas.captureStream(targetFps);
+      const tracks = [...canvasStream.getVideoTracks()];
+
+      if (isVideoMode) {
+        try {
+          const vStream = el.videoEl.captureStream ? el.videoEl.captureStream() : (el.videoEl.mozCaptureStream ? el.videoEl.mozCaptureStream() : null);
+          if (vStream) vStream.getAudioTracks().forEach(t => tracks.push(t));
+        } catch (e) { /* audio optional */ }
+      }
+
+      const combinedStream = new MediaStream(tracks);
+      const recorderOptions = mimeType ? { mimeType, videoBitsPerSecond: bitrate } : { videoBitsPerSecond: bitrate };
+
+      let recorder;
+      try {
+        recorder = new MediaRecorder(combinedStream, recorderOptions);
+      } catch (e) {
+        recorder = new MediaRecorder(combinedStream);
+      }
+
+      const chunks = [];
+      let writeQueue = Promise.resolve();
+
+      recorder.ondataavailable = (ev) => {
+        if (!ev.data || ev.data.size === 0) return;
+        if (writableStream) {
+          writeQueue = writeQueue.then(() => writableStream.write(ev.data)).catch(() => {});
+        } else {
+          chunks.push(ev.data);
+        }
+      };
+
+      const finishUI = () => {
+        state.isExporting = false;
+        el.btnExportVideo.disabled = false;
+        el.btnExportVideo.classList.remove('opacity-50', 'cursor-not-allowed');
+        el.btnCancelExport.classList.add('hidden');
+      };
+
+      recorder.onstop = async () => {
+        if (writableStream) {
+          try {
+            await writeQueue;
+            await writableStream.close();
+          } catch (e) { /* ignore */ }
+        }
+        if (state.exportCancelRequested) {
+          el.exportStatusText.textContent = 'キャンセルしました';
+          showToast('書き出しをキャンセルしました');
+          finishUI();
+          return;
+        }
+        if (!writableStream) {
+          const actualMime = recorder.mimeType || mimeType || 'video/webm';
+          const ext = actualMime.includes('mp4') ? 'mp4' : 'webm';
+          const blob = new Blob(chunks, { type: actualMime });
+          downloadBlob(blob, `${state.videoName}-subtitled.${ext}`);
+        }
+        el.exportProgressBar.style.width = '100%';
+        el.exportPercent.textContent = '100%';
+        el.exportStatusText.textContent = '書き出し完了！';
+        showToast('字幕付き動画の書き出しが完了しました', 'success');
+        finishUI();
+      };
+
+      el.exportStatusText.textContent = writableStream
+        ? '字幕を焼き付け中（ディスク逐次保存）...'
+        : '字幕を焼き付け中...';
+      recorder.start(1000);
+
+      if (isVideoMode) {
+        const origMuted = el.videoEl.muted;
+        const origRate = el.videoEl.playbackRate;
+        el.videoEl.currentTime = rangeStart;
+        el.videoEl.playbackRate = 1;
+        el.videoEl.muted = false;
+
+        await new Promise(resolve => {
+          const onSeeked = () => { el.videoEl.removeEventListener('seeked', onSeeked); resolve(); };
+          el.videoEl.addEventListener('seeked', onSeeked);
+          setTimeout(resolve, 400);
+        });
+
+        await el.videoEl.play().catch(() => {});
+
+        const drawFrame = () => {
+          if (state.exportCancelRequested) {
+            el.videoEl.pause();
+            recorder.stop();
+            el.videoEl.muted = origMuted;
+            el.videoEl.playbackRate = origRate;
+            return;
+          }
+          const cur = el.videoEl.currentTime;
+          ctx.drawImage(el.videoEl, 0, 0, outW, outH);
+          const cue = getActiveCue(cur);
+          drawSubtitleOnCanvas(ctx, outW, outH, cue, state.style);
+
+          const pct = Math.min(99, Math.round(((cur - rangeStart) / rangeDur) * 100));
+          el.exportProgressBar.style.width = `${pct}%`;
+          el.exportPercent.textContent = `${pct}%`;
+
+          if (el.videoEl.ended || cur >= rangeEnd - 0.05) {
+            el.videoEl.pause();
+            recorder.stop();
+            el.videoEl.muted = origMuted;
+            el.videoEl.playbackRate = origRate;
+            return;
+          }
+          requestAnimationFrame(drawFrame);
+        };
+        requestAnimationFrame(drawFrame);
+      } else {
+        const startPerf = performance.now();
+        const drawDemoFrame = () => {
+          if (state.exportCancelRequested) {
+            recorder.stop();
+            return;
+          }
+          const elapsed = (performance.now() - startPerf) / 1000;
+          const t = rangeStart + elapsed;
+          renderDemoCanvas(Math.min(t, rangeEnd));
+          ctx.drawImage(el.demoCanvas, 0, 0, outW, outH);
+          const cue = getActiveCue(t);
+          drawSubtitleOnCanvas(ctx, outW, outH, cue, state.style);
+
+          const pct = Math.min(99, Math.round((elapsed / rangeDur) * 100));
+          el.exportProgressBar.style.width = `${pct}%`;
+          el.exportPercent.textContent = `${pct}%`;
+
+          if (t >= rangeEnd) {
+            recorder.stop();
+            return;
+          }
+          requestAnimationFrame(drawDemoFrame);
+        };
+        requestAnimationFrame(drawDemoFrame);
+      }
+    }
+
+    // ============================
+    // Event Listeners
+    // ============================
+    el.btnPlay.addEventListener('click', togglePlay);
+    el.stageClickArea.addEventListener('click', togglePlay);
+
+    el.btnSkipBack.addEventListener('click', () => seekTo(getCurrentTime() - 5));
+    el.btnSkipForward.addEventListener('click', () => seekTo(getCurrentTime() + 5));
+    el.btnSkipBack60.addEventListener('click', () => seekTo(getCurrentTime() - 60));
+    el.btnSkipForward60.addEventListener('click', () => seekTo(getCurrentTime() + 60));
+
+    el.btnJumpTime.addEventListener('click', () => {
+      const target = parseTimestamp(el.jumpTimeInput.value);
+      seekTo(target);
+      el.jumpTimeInput.blur();
+    });
+    el.jumpTimeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        seekTo(parseTimestamp(el.jumpTimeInput.value));
+        el.jumpTimeInput.blur();
+      }
+    });
+
+    document.querySelectorAll('.zoom-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.timelineZoom = parseInt(btn.dataset.zoom, 10) || 1;
+        document.querySelectorAll('.zoom-btn').forEach(b => {
+          const act = b === btn;
+          b.classList.toggle('bg-[#ff0033]', act);
+          b.classList.toggle('text-white', act);
+          b.classList.toggle('font-semibold', act);
+          b.classList.toggle('text-[#bbb]', !act);
+        });
+        lastWinStart = -1;
+        renderTimelineCues();
+        updatePlaybackUI();
+      });
+    });
+
+    el.btnToggleCc.addEventListener('click', () => {
+      state.ccEnabled = !state.ccEnabled;
+      el.ccStateLabel.textContent = state.ccEnabled ? 'ON' : 'OFF';
+      el.btnToggleCc.classList.toggle('bg-[#ff0033]/20', state.ccEnabled);
+      el.btnToggleCc.classList.toggle('text-[#ff4d6d]', state.ccEnabled);
+      el.btnToggleCc.classList.toggle('border-[#ff0033]/40', state.ccEnabled);
+      el.btnToggleCc.classList.toggle('bg-[#262626]', !state.ccEnabled);
+      el.btnToggleCc.classList.toggle('text-[#888]', !state.ccEnabled);
+      el.btnToggleCc.classList.toggle('border-[#3a3a3a]', !state.ccEnabled);
+      updateSubtitleOverlay(getCurrentTime());
+    });
+
+    el.videoEl.addEventListener('play', () => { state.isPlaying = true; updatePlayButtonIcon(); });
+    el.videoEl.addEventListener('pause', () => { state.isPlaying = false; updatePlayButtonIcon(); });
+    el.videoEl.addEventListener('ended', () => { state.isPlaying = false; updatePlayButtonIcon(); });
+    el.videoEl.addEventListener('timeupdate', updatePlaybackUI);
+
+    el.volumeSlider.addEventListener('input', () => {
+      const v = parseFloat(el.volumeSlider.value);
+      el.videoEl.volume = v;
+      el.videoEl.muted = v === 0;
+      if (state.mode === 'youtube' && ytPlayer && ytReady) {
+        try {
+          ytPlayer.setVolume(Math.round(v * 100));
+          if (v === 0) ytPlayer.mute(); else ytPlayer.unMute();
+        } catch (e) {}
+      }
+      el.muteIcon.setAttribute('data-lucide', v === 0 ? 'volume-x' : 'volume-2');
+      if (window.lucide) lucide.createIcons({ nodes: [el.btnMute] });
+    });
+
+    el.btnMute.addEventListener('click', () => {
+      el.videoEl.muted = !el.videoEl.muted;
+      if (state.mode === 'youtube' && ytPlayer && ytReady) {
+        try {
+          if (el.videoEl.muted) ytPlayer.mute(); else ytPlayer.unMute();
+        } catch (e) {}
+      }
+      el.muteIcon.setAttribute('data-lucide', el.videoEl.muted ? 'volume-x' : 'volume-2');
+      if (window.lucide) lucide.createIcons({ nodes: [el.btnMute] });
+    });
+
+    el.speedSelect.addEventListener('change', () => {
+      state.playbackRate = parseFloat(el.speedSelect.value) || 1;
+      el.videoEl.playbackRate = state.playbackRate;
+      if (state.mode === 'youtube' && ytPlayer && ytReady) {
+        try { ytPlayer.setPlaybackRate(state.playbackRate); } catch (e) {}
+      }
+    });
+
+    // Timeline scrubbing (works with zoom!)
+    function scrubFromEvent(e) {
+      const rect = el.timelineTrack.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const win = getTimelineWindow();
+      seekTo(win.start + ratio * (win.end - win.start));
+    }
+
+    el.timelineTrack.addEventListener('mousedown', (e) => { isDraggingTimeline = true; scrubFromEvent(e); });
+    window.addEventListener('mousemove', (e) => { if (isDraggingTimeline) scrubFromEvent(e); });
+    window.addEventListener('mouseup', () => { isDraggingTimeline = false; });
+    el.timelineTrack.addEventListener('touchstart', (e) => { isDraggingTimeline = true; scrubFromEvent(e); }, { passive: true });
+    window.addEventListener('touchmove', (e) => { if (isDraggingTimeline) scrubFromEvent(e); }, { passive: true });
+    window.addEventListener('touchend', () => { isDraggingTimeline = false; });
+
+    // Tabs
+    function switchTab(tab) {
+      const isCues = tab === 'cues';
+      el.panelCues.classList.toggle('hidden', !isCues);
+      el.panelStyle.classList.toggle('hidden', isCues);
+
+      el.tabBtnCues.classList.toggle('border-[#ff0033]', isCues);
+      el.tabBtnCues.classList.toggle('text-white', isCues);
+      el.tabBtnCues.classList.toggle('bg-[#1f1f1f]', isCues);
+      el.tabBtnCues.classList.toggle('border-transparent', !isCues);
+      el.tabBtnCues.classList.toggle('text-[#999]', !isCues);
+
+      el.tabBtnStyle.classList.toggle('border-[#ff0033]', !isCues);
+      el.tabBtnStyle.classList.toggle('text-white', !isCues);
+      el.tabBtnStyle.classList.toggle('bg-[#1f1f1f]', !isCues);
+      el.tabBtnStyle.classList.toggle('border-transparent', isCues);
+      el.tabBtnStyle.classList.toggle('text-[#999]', isCues);
+    }
+    el.tabBtnCues.addEventListener('click', () => switchTab('cues'));
+    el.tabBtnStyle.addEventListener('click', () => switchTab('style'));
+
+    // Search & Pagination
+    el.cueSearchInput.addEventListener('input', () => {
+      state.searchQuery = el.cueSearchInput.value;
+      state.currentPage = 1;
+      renderCueList(false);
+    });
+    el.chkAutoFollow.addEventListener('change', () => {
+      state.autoFollow = el.chkAutoFollow.checked;
+    });
+    el.btnPagePrev.addEventListener('click', () => {
+      state.currentPage--;
+      renderCueList(false);
+      el.cueList.scrollTop = 0;
+    });
+    el.btnPageNext.addEventListener('click', () => {
+      state.currentPage++;
+      renderCueList(false);
+      el.cueList.scrollTop = 0;
+    });
+
+    // Cue management
+    el.btnAddCue.addEventListener('click', () => {
+      const now = +getCurrentTime().toFixed(1);
+      const dur = getDuration() || (now + 3);
+      const newCue = {
+        id: generateId(),
+        start: now,
+        end: +Math.min(dur, now + 3.0).toFixed(1),
+        text: '新しい字幕テキスト'
+      };
+      if (newCue.end <= newCue.start) newCue.end = +(newCue.start + 2.0).toFixed(1);
+      state.cues.push(newCue);
+      sortCues();
+      const idx = state.cues.findIndex(c => c.id === newCue.id);
+      if (idx >= 0) state.currentPage = Math.floor(idx / CUES_PER_PAGE) + 1;
+      saveLocal();
+      renderCueList();
+      updatePlaybackUI();
+      showToast('現在位置に字幕を追加しました');
+    });
+
+    el.btnClearCues.addEventListener('click', () => {
+      if (state.cues.length === 0) return;
+      state.cues = [];
+      state.currentPage = 1;
+      saveLocal();
+      renderCueList();
+      updatePlaybackUI();
+      showToast('字幕をすべて削除しました');
+    });
+
+    // Video upload + Drag & Drop
+    el.videoFileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) loadVideoFile(file);
+      e.target.value = '';
+    });
+    el.btnSwitchDemo.addEventListener('click', switchToDemoMode);
+
+    ['dragenter', 'dragover'].forEach(evtName => {
+      el.dropZone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        el.dropZone.classList.add('drop-active');
+        el.dropHint.classList.remove('hidden');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evtName => {
+      el.dropZone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        el.dropZone.classList.remove('drop-active');
+        el.dropHint.classList.add('hidden');
+      });
+    });
+    el.dropZone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (file) loadVideoFile(file);
+    });
+
+    // Subtitle / Project Import
+    el.subtitleImportInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result || '');
+        if (file.name.endsWith('.json')) {
+          try {
+            const parsed = JSON.parse(text);
+            if (Array.isArray(parsed.cues)) state.cues = parsed.cues;
+            if (parsed.style) applyStyleChange(parsed.style);
+            if (parsed.videoName) state.videoName = parsed.videoName;
+            state.currentPage = 1;
+            sortCues();
+            saveLocal();
+            renderCueList();
+            updatePlaybackUI();
+            el.saveModal.classList.add('hidden');
+            showToast(`プロジェクトを読み込みました（${state.cues.length} 件）`, 'success');
+          } catch (err) {
+            showToast('JSON の読み込みに失敗しました', 'error');
+          }
+        } else {
+          const parsed = parseSrtOrVtt(text);
+          if (parsed.length === 0) {
+            showToast('有効な字幕データが見つかりませんでした', 'error');
+            return;
+          }
+          state.cues = parsed;
+          state.currentPage = 1;
+          sortCues();
+          saveLocal();
+          renderCueList();
+          updatePlaybackUI();
+          el.saveModal.classList.add('hidden');
+          showToast(`${parsed.length} 件の字幕を読み込みました`, 'success');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+      e.target.value = '';
+    });
+
+    // Style Customizer Listeners
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        if (PRESETS[key]) {
+          applyStyleChange(PRESETS[key]);
+          showToast(`プリセット「${btn.querySelector('div').textContent}」を適用しました`);
+        }
+      });
+    });
+
+    el.styleFontSize.addEventListener('input', () => applyStyleChange({ fontSize: parseInt(el.styleFontSize.value, 10) }));
+    el.styleFontFamily.addEventListener('change', () => applyStyleChange({ fontFamily: el.styleFontFamily.value }));
+    el.styleTextColor.addEventListener('input', () => applyStyleChange({ textColor: el.styleTextColor.value }));
+    el.styleBgColor.addEventListener('input', () => applyStyleChange({ bgColor: el.styleBgColor.value }));
+    el.styleBgOpacity.addEventListener('input', () => applyStyleChange({ bgOpacity: parseInt(el.styleBgOpacity.value, 10) }));
+    el.styleEdge.addEventListener('change', () => applyStyleChange({ edge: el.styleEdge.value }));
+    el.styleOffsetY.addEventListener('input', () => applyStyleChange({ offsetY: parseInt(el.styleOffsetY.value, 10) }));
+    el.styleBold.addEventListener('change', () => applyStyleChange({ bold: el.styleBold.checked }));
+
+    document.querySelectorAll('.box-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyStyleChange({ boxMode: btn.dataset.boxMode }));
+    });
+    document.querySelectorAll('.pos-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyStyleChange({ position: btn.dataset.pos }));
+    });
+
+    // Save Modal
+    el.btnOpenSaveModal.addEventListener('click', () => {
+      el.saveProjectName.placeholder = `例: ${state.videoName || '配信アーカイブ'}`;
+      renderSavedSlots();
+      el.saveModal.classList.remove('hidden');
+    });
+    el.btnCloseSaveModal.addEventListener('click', () => el.saveModal.classList.add('hidden'));
+    el.saveModal.addEventListener('click', (e) => {
+      if (e.target === el.saveModal) el.saveModal.classList.add('hidden');
+    });
+    el.btnSaveSlot.addEventListener('click', saveNamedSlot);
+    el.btnSaveJsonModal.addEventListener('click', exportJson);
+
+    // Export Modal
+    el.btnOpenExport.addEventListener('click', () => el.exportModal.classList.remove('hidden'));
+    el.btnCloseExport.addEventListener('click', () => el.exportModal.classList.add('hidden'));
+    el.exportModal.addEventListener('click', (e) => {
+      if (e.target === el.exportModal && !state.isExporting) el.exportModal.classList.add('hidden');
+    });
+    el.btnExportVideo.addEventListener('click', exportBurnInVideo);
+    el.btnCancelExport.addEventListener('click', () => { state.exportCancelRequested = true; });
+    el.btnExportSrt.addEventListener('click', exportSrt);
+    el.btnExportVtt.addEventListener('click', exportVtt);
+    el.btnExportJson.addEventListener('click', exportJson);
+
+    // GitHub Guide Modal
+    el.btnGithubGuide.addEventListener('click', () => el.githubModal.classList.remove('hidden'));
+    el.btnCloseGithub.addEventListener('click', () => el.githubModal.classList.add('hidden'));
+    el.btnOkGithub.addEventListener('click', () => el.githubModal.classList.add('hidden'));
+    el.githubModal.addEventListener('click', (e) => {
+      if (e.target === el.githubModal) el.githubModal.classList.add('hidden');
+    });
+
+    // ============================
+    // Subtitle Translation (MyMemory API + Copy/Paste Batch)
+    // ============================
+    async function translateTextApi(text, sourceLang, targetLang) {
+      const q = text.trim();
+      if (!q) return '';
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(q)}&langpair=${encodeURIComponent(sourceLang)}|${encodeURIComponent(targetLang)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data && data.responseData && typeof data.responseData.translatedText === 'string') {
+        const out = data.responseData.translatedText;
+        if (data.responseStatus && Number(data.responseStatus) >= 400) {
+          throw new Error(out || 'API error');
+        }
+        return out;
+      }
+      throw new Error('Unexpected response');
+    }
+
+    function getTranslationTargets() {
+      if (el.trScope.value === 'page') {
+        const filtered = getFilteredCues();
+        const startIdx = (state.currentPage - 1) * CUES_PER_PAGE;
+        return filtered.slice(startIdx, startIdx + CUES_PER_PAGE).map(item => item.cue);
+      }
+      return state.cues;
+    }
+
+    async function runBatchTranslate() {
+      if (state.isTranslating) return;
+      const src = el.trSourceLang.value;
+      const tgt = el.trTargetLang.value;
+      const mode = el.trMode.value;
+      if (src === tgt) {
+        el.trErrorBox.textContent = '元の言語と翻訳先の言語に異なる言語を選択してください。';
+        el.trErrorBox.classList.remove('hidden');
+        return;
+      }
+      const targets = getTranslationTargets().filter(c => c.text.trim() !== '');
+      if (targets.length === 0) {
+        showToast('翻訳する字幕がありません', 'error');
+        return;
+      }
+
+      state.preTranslateBackup = structuredClone(state.cues);
+      el.btnUndoTranslate.classList.remove('hidden');
+
+      state.isTranslating = true;
+      state.translateCancelRequested = false;
+      el.btnRunTranslate.disabled = true;
+      el.btnRunTranslate.classList.add('opacity-50', 'cursor-not-allowed');
+      el.btnCancelTranslate.classList.remove('hidden');
+      el.trProgressWrap.classList.remove('hidden');
+      el.trErrorBox.classList.add('hidden');
+      el.trProgressBar.style.width = '0%';
+      el.trPercent.textContent = '0%';
+
+      let done = 0;
+      let failed = 0;
+      for (const cue of targets) {
+        if (state.translateCancelRequested) break;
+        el.trStatusText.textContent = `翻訳中... (${done + 1} / ${targets.length})`;
+        try {
+          const translated = await translateTextApi(cue.text, src, tgt);
+          if (translated) {
+            cue.text = mode === 'bilingual' ? `${cue.text}\n${translated}` : translated;
+          }
+        } catch (err) {
+          failed++;
+          if (failed >= 3) {
+            el.trErrorBox.textContent = '翻訳APIへの接続が制限されたか、オフライン状態です。下の「コピペで一括翻訳」を使うと確実・高速に翻訳できます。';
+            el.trErrorBox.classList.remove('hidden');
+            break;
+          }
+        }
+        done++;
+        const pct = Math.round((done / targets.length) * 100);
+        el.trProgressBar.style.width = `${pct}%`;
+        el.trPercent.textContent = `${pct}%`;
+        if (done < targets.length && !state.translateCancelRequested) {
+          await new Promise(r => setTimeout(r, 120));
+        }
+      }
+
+      state.isTranslating = false;
+      el.btnRunTranslate.disabled = false;
+      el.btnRunTranslate.classList.remove('opacity-50', 'cursor-not-allowed');
+      el.btnCancelTranslate.classList.add('hidden');
+      saveLocal();
+      renderCueList();
+      updatePlaybackUI();
+
+      if (state.translateCancelRequested) {
+        el.trStatusText.textContent = '中止しました';
+        showToast('翻訳を中止しました');
+      } else if (failed === 0) {
+        el.trStatusText.textContent = `完了！（${done} 件翻訳）`;
+        showToast(`${done} 件の字幕を翻訳しました`, 'success');
+      } else {
+        el.trStatusText.textContent = `一部完了（成功 ${done - failed} 件 / 失敗 ${failed} 件）`;
+      }
+    }
+
+    function copyCuesForManualTranslate() {
+      const targets = getTranslationTargets();
+      if (targets.length === 0) {
+        showToast('コピーする字幕がありません', 'error');
+        return;
+      }
+      const lines = targets.map(c => {
+        const idx = state.cues.indexOf(c) + 1;
+        return `[[#${idx}]] ${c.text.replace(/\n/g, ' / ')}`;
+      }).join('\n');
+
+      const copyFallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = lines;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        ta.remove();
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lines).then(() => {
+          showToast(`${targets.length} 件の原文をコピーしました`, 'success');
+        }).catch(() => {
+          copyFallback();
+          showToast(`${targets.length} 件の原文をコピーしました`, 'success');
+        });
+      } else {
+        copyFallback();
+        showToast(`${targets.length} 件の原文をコピーしました`, 'success');
+      }
+    }
+
+    function applyPastedTranslation() {
+      const raw = el.trPasteInput.value.trim();
+      if (!raw) {
+        showToast('翻訳後のテキストを貼り付けてください', 'error');
+        return;
+      }
+      const regex = /\[\[#\s*(\d+)\s*\]\]\s*([\s\S]*?)(?=\[\[#\s*\d+\s*\]\]|$)/g;
+      const matches = [];
+      let m;
+      while ((m = regex.exec(raw)) !== null) {
+        const idx = parseInt(m[1], 10) - 1;
+        const text = m[2].trim().replace(/\s*\/\s*/g, '\n');
+        if (idx >= 0 && idx < state.cues.length && text) {
+          matches.push({ idx, text });
+        }
+      }
+      if (matches.length === 0) {
+        showToast('[[#番号]] 形式のテキストが見つかりませんでした', 'error');
+        return;
+      }
+      state.preTranslateBackup = structuredClone(state.cues);
+      el.btnUndoTranslate.classList.remove('hidden');
+
+      const mode = el.trMode.value;
+      matches.forEach(({ idx, text }) => {
+        const cue = state.cues[idx];
+        cue.text = mode === 'bilingual' ? `${cue.text}\n${text}` : text;
+      });
+      el.trPasteInput.value = '';
+      saveLocal();
+      renderCueList();
+      updatePlaybackUI();
+      el.translateModal.classList.add('hidden');
+      showToast(`${matches.length} 件の翻訳を反映しました`, 'success');
+    }
+
+    // Translate Modal Listeners
+    el.btnOpenTranslate.addEventListener('click', () => {
+      el.trErrorBox.classList.add('hidden');
+      el.translateModal.classList.remove('hidden');
+    });
+    el.btnCloseTranslate.addEventListener('click', () => {
+      if (!state.isTranslating) el.translateModal.classList.add('hidden');
+    });
+    el.translateModal.addEventListener('click', (e) => {
+      if (e.target === el.translateModal && !state.isTranslating) el.translateModal.classList.add('hidden');
+    });
+    el.btnRunTranslate.addEventListener('click', runBatchTranslate);
+    el.btnCancelTranslate.addEventListener('click', () => { state.translateCancelRequested = true; });
+    el.btnCopyForTranslate.addEventListener('click', copyCuesForManualTranslate);
+    el.btnApplyPastedTranslate.addEventListener('click', applyPastedTranslation);
+    el.btnUndoTranslate.addEventListener('click', () => {
+      if (!state.preTranslateBackup) return;
+      state.cues = state.preTranslateBackup;
+      state.preTranslateBackup = null;
+      el.btnUndoTranslate.classList.add('hidden');
+      saveLocal();
+      renderCueList();
+      updatePlaybackUI();
+      showToast('翻訳前の状態に戻しました');
+    });
+
+    // ============================
+    // YouTube Link & Transcript Support
+    // ============================
+    function extractYouTubeId(input) {
+      if (!input) return null;
+      const trimmed = input.trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+      try {
+        const u = new URL(trimmed);
+        if (u.hostname.includes('youtu.be')) {
+          const id = u.pathname.replace('/', '').split('/')[0];
+          return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+        }
+        const v = u.searchParams.get('v');
+        if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+        const m = u.pathname.match(/\/(embed|shorts|live)\/([a-zA-Z0-9_-]{11})/);
+        if (m) return m[2];
+      } catch (e) {
+        const m = trimmed.match(/(?:v=|youtu\.be\/|\/shorts\/|\/live\/|\/embed\/)([a-zA-Z0-9_-]{11})/);
+        if (m) return m[1];
+      }
+      return null;
+    }
+
+    function ensureYouTubeApi() {
+      if (window.YT && window.YT.Player) return Promise.resolve();
+      if (ytApiPromise) return ytApiPromise;
+      ytApiPromise = new Promise((resolve) => {
+        const prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+          if (typeof prev === 'function') prev();
+          resolve();
+        };
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+      });
+      return ytApiPromise;
+    }
+
+    function startYtPolling() {
+      stopYtPolling();
+      ytPollTimer = setInterval(() => {
+        if (state.mode === 'youtube' && ytReady) {
+          updatePlaybackUI();
+        }
+      }, 200);
+    }
+
+    function stopYtPolling() {
+      if (ytPollTimer) {
+        clearInterval(ytPollTimer);
+        ytPollTimer = null;
+      }
+    }
+
+    async function loadYouTubeVideo(videoId, showFeedback = true) {
+      pausePlayback();
+      state.mode = 'youtube';
+      state.youtubeId = videoId;
+      state.videoName = `youtube-${videoId}`;
+
+      el.videoEl.pause();
+      el.videoEl.classList.add('hidden');
+      el.demoCanvas.classList.add('hidden');
+      el.stageClickArea.classList.add('hidden'); // Allow clicking YouTube native controls
+      el.ytPlayerWrap.classList.remove('hidden');
+      el.btnSwitchDemo.classList.remove('hidden');
+      el.sourceLabel.textContent = `YouTube (${videoId})`;
+      el.videoMeta.textContent = 'YouTube埋め込み再生';
+      saveLocal();
+
+      try {
+        await ensureYouTubeApi();
+      } catch (e) {
+        showToast('YouTubeプレイヤーを読み込めませんでした', 'error');
+        return;
+      }
+
+      if (ytPlayer && typeof ytPlayer.loadVideoById === 'function' && ytReady) {
+        ytPlayer.loadVideoById(videoId);
+        startYtPolling();
+        if (showFeedback) showToast('YouTube 動画を読み込みました', 'success');
+        return;
+      }
+
+      ytReady = false;
+      ytPlayer = new window.YT.Player('yt-player', {
+        videoId,
+        width: '100%',
+        height: '100%',
+        playerVars: {
+          rel: 0,
+          modestbranding: 1,
+          playsinline: 1,
+          cc_load_policy: 0
+        },
+        events: {
+          onReady: () => {
+            ytReady = true;
+            try {
+              const info = ytPlayer.getVideoData ? ytPlayer.getVideoData() : null;
+              if (info && info.title) {
+                el.sourceLabel.textContent = info.title;
+              }
+              ytPlayer.setVolume(Math.round(parseFloat(el.volumeSlider.value) * 100));
+            } catch (e) {}
+            lastWinStart = -1;
+            renderTimelineCues();
+            updatePlaybackUI();
+            startYtPolling();
+            if (showFeedback) showToast('YouTube 動画を読み込みました', 'success');
+          },
+          onStateChange: (ev) => {
+            state.isPlaying = ev.data === 1;
+            updatePlayButtonIcon();
+            try {
+              const info = ytPlayer.getVideoData ? ytPlayer.getVideoData() : null;
+              if (info && info.title && el.sourceLabel.textContent.startsWith('YouTube (')) {
+                el.sourceLabel.textContent = info.title;
+              }
+            } catch (e) {}
+          }
+        }
+      });
+    }
+
+    function parseYouTubeTranscript(raw) {
+      const text = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+      if (!text) return [];
+      // If it looks like SRT/VTT, reuse existing parser
+      if (text.includes('-->')) return parseSrtOrVtt(text);
+
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      const timeOnlyRe = /^(\d{1,2}:)?\d{1,2}:\d{2}$/;
+      const inlineRe = /^((\d{1,2}:)?\d{1,2}:\d{2})\s+(.+)$/;
+
+      const entries = [];
+      let pendingTime = null;
+      let pendingText = [];
+
+      const flush = () => {
+        if (pendingTime !== null && pendingText.length > 0) {
+          entries.push({ start: pendingTime, text: pendingText.join('\n') });
+        }
+        pendingText = [];
+      };
+
+      for (const line of lines) {
+        if (timeOnlyRe.test(line)) {
+          flush();
+          pendingTime = parseTimestamp(line);
+        } else {
+          const m = line.match(inlineRe);
+          if (m) {
+            flush();
+            pendingTime = parseTimestamp(m[1]);
+            pendingText.push(m[3].trim());
+          } else if (pendingTime !== null) {
+            pendingText.push(line);
+          }
+        }
+      }
+      flush();
+
+      const totalDur = getDuration();
+      return entries.map((e, i) => {
+        const nextStart = i + 1 < entries.length ? entries[i + 1].start : (totalDur > e.start ? Math.min(totalDur, e.start + 4.5) : e.start + 4.0);
+        return {
+          id: generateId(),
+          start: +e.start.toFixed(1),
+          end: +Math.max(e.start + 0.8, nextStart).toFixed(1),
+          text: e.text
+        };
+      });
+    }
+
+    // YouTube Modal Listeners
+    el.btnOpenYtModal.addEventListener('click', () => el.ytModal.classList.remove('hidden'));
+    el.btnCloseYtModal.addEventListener('click', () => el.ytModal.classList.add('hidden'));
+    el.ytModal.addEventListener('click', (e) => {
+      if (e.target === el.ytModal) el.ytModal.classList.add('hidden');
+    });
+
+    el.btnLoadYt.addEventListener('click', () => {
+      const id = extractYouTubeId(el.ytUrlInput.value);
+      if (!id) {
+        showToast('有効な YouTube の URL を貼り付けてください', 'error');
+        return;
+      }
+      loadYouTubeVideo(id, true);
+    });
+    el.ytUrlInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') el.btnLoadYt.click();
+    });
+
+    const handleParseTranscript = (openTranslateAfter) => {
+      const urlId = extractYouTubeId(el.ytUrlInput.value);
+      if (urlId && state.youtubeId !== urlId) {
+        loadYouTubeVideo(urlId, false);
+      }
+      const cues = parseYouTubeTranscript(el.ytTranscriptInput.value);
+      if (cues.length === 0) {
+        showToast('タイムスタンプ付きの文字起こしが見つかりませんでした', 'error');
+        return;
+      }
+      state.cues = cues;
+      state.currentPage = 1;
+      sortCues();
+      saveLocal();
+      renderCueList();
+      updatePlaybackUI();
+      el.ytModal.classList.add('hidden');
+      showToast(`${cues.length} 件の文字起こしを字幕に取り込みました`, 'success');
+      if (openTranslateAfter) {
+        el.trErrorBox.classList.add('hidden');
+        el.translateModal.classList.remove('hidden');
+      }
+    };
+
+    el.btnParseYtTranscript.addEventListener('click', () => handleParseTranscript(false));
+    el.btnParseAndTranslate.addEventListener('click', () => handleParseTranscript(true));
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        seekTo(getCurrentTime() - 5);
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        seekTo(getCurrentTime() + 5);
+      } else if (e.key.toLowerCase() === 'c') {
+        el.btnToggleCc.click();
+      }
+    });
+
+    window.addEventListener('resize', () => updateSubtitleOverlay(getCurrentTime()));
+
+    // ============================
+    // Init
+    // ============================
+    (async () => {
+      await loadSavedState();
+      syncStyleInputs();
+      renderCueList();
+      renderDemoCanvas(state.demoTime);
+      updatePlaybackUI();
+      if (window.lucide) lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
